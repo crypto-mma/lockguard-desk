@@ -45,6 +45,7 @@
     nodeValue: document.getElementById('node-latency-value'),
     nodeMeta: document.getElementById('node-probe-meta'),
     nodeDetail: document.getElementById('node-probe-detail'),
+    nodeFootnote: document.getElementById('node-card-footnote'),
 
     chainBadge: document.getElementById('chain-status-badge'),
     verifyBtn: document.getElementById('verify-chain-btn'),
@@ -121,18 +122,22 @@
 
   /**
    * Immediately blocks secret keys and seed phrases locally BEFORE any fetch.
+   * Works for both #public-key-input and #node-host-input.
    * Returns true if input was blocked as secret material.
    */
-  function enforceLocalSecretGuard(rawValue) {
+  function enforceLocalSecretGuard(rawValue, targetInput = els.keyInput) {
     const check = guard.detectSecretMaterial(rawValue);
     if (!check.isSecret) return false;
 
-    els.keyInput.value = '';
+    if (targetInput) {
+      targetInput.value = '';
+    }
     localBlockedCount += 1;
     updateSeedBlockCounter();
 
-    els.guardHint.className = 'field-hint hint-crimson';
-    els.guardHint.textContent = `BLOCKED LOCALLY: ${check.reason}`;
+    const hintEl = targetInput === els.nodeInput ? els.nodeHint : els.guardHint;
+    hintEl.className = 'field-hint hint-crimson';
+    hintEl.textContent = `BLOCKED LOCALLY: ${check.reason}`;
     showAlert('crimson', 'BLOCKED LOCALLY:', check.reason);
     return true;
   }
@@ -274,7 +279,7 @@
     }
 
     // Card 3: Node :31400 Health
-    const probe = state.nodeProbe || { status: 'UNCONFIGURED' };
+    const probe = state.nodeProbe || { status: rt.isPreviewMode ? 'READY_SSRF_GUARDED' : 'UNCONFIGURED' };
     if (probe.status === 'REACHABLE') {
       els.nodeBadge.className = 'badge badge-ok';
       els.nodeBadge.textContent = 'STATUS: REACHABLE';
@@ -287,13 +292,17 @@
       els.nodeBadge.className = 'badge badge-alert';
       els.nodeBadge.textContent = 'STATUS: SSRF BLOCKED';
       els.nodeValue.textContent = 'BLOCKED';
+    } else if (probe.status === 'READY_SSRF_GUARDED') {
+      els.nodeBadge.className = 'badge badge-ok';
+      els.nodeBadge.textContent = 'STATUS: READY (SSRF GUARDED)';
+      els.nodeValue.textContent = 'READY';
     } else if (probe.status === 'DISABLED') {
       els.nodeBadge.className = 'badge badge-neutral';
       els.nodeBadge.textContent = 'STATUS: DISABLED';
       els.nodeValue.textContent = 'DISABLED';
     } else {
       els.nodeBadge.className = 'badge badge-neutral';
-      els.nodeBadge.textContent = `STATUS: ${probe.status || 'IDLE'}`;
+      els.nodeBadge.textContent = `STATUS: ${probe.status || 'UNCONFIGURED'}`;
       els.nodeValue.textContent = '-- ms';
     }
 
@@ -301,6 +310,11 @@
     const checkedLabel = probe.checkedAt ? ` | Checked ${probe.checkedAt.slice(11, 19)} UTC` : '';
     els.nodeMeta.textContent = `TCP ${hostLabel}${checkedLabel}`;
     els.nodeDetail.textContent = probe.message || 'Optional TCP :31400 reachability monitor.';
+    if (els.nodeFootnote) {
+      els.nodeFootnote.textContent = rt.isPreviewMode
+        ? 'Preview SSRF guard blocks RFC1918, loopback, link-local, and non-global IPv6 targets'
+        : 'SoloHost local mode supports optional disable for non-hairpin NAT routers';
+    }
 
     // Chain Verification Badge
     const ver = state.verification || { ok: true, count: 0, message: 'CHAIN VERIFIED: 0 RECEIPTS' };
@@ -370,8 +384,11 @@
   }
 
   async function submitWatch(publicKey, nodeTarget) {
-    // 1. Local Zero-Secret check BEFORE any network request
-    if (enforceLocalSecretGuard(publicKey)) {
+    // 1. Local Zero-Secret check on BOTH inputs BEFORE any network request
+    if (enforceLocalSecretGuard(publicKey, els.keyInput)) {
+      return;
+    }
+    if (enforceLocalSecretGuard(nodeTarget, els.nodeInput)) {
       return;
     }
 
@@ -411,6 +428,13 @@
   }
 
   // Event Listeners
+  els.keyInput.addEventListener('paste', (ev) => {
+    const pasted = ev.clipboardData?.getData('text') || '';
+    if (pasted && enforceLocalSecretGuard(pasted, els.keyInput)) {
+      ev.preventDefault();
+    }
+  });
+
   els.keyInput.addEventListener('input', () => {
     const val = els.keyInput.value;
     if (!val.trim()) {
@@ -418,7 +442,7 @@
       els.guardHint.textContent = '24-word seed / S... secret blocked locally (0 bytes sent)';
       return;
     }
-    if (enforceLocalSecretGuard(val)) {
+    if (enforceLocalSecretGuard(val, els.keyInput)) {
       return;
     }
     const v = guard.validatePublicKey(val);
@@ -429,6 +453,25 @@
       els.guardHint.className = 'field-hint';
       els.guardHint.textContent = v.message;
     }
+  });
+
+  els.nodeInput.addEventListener('paste', (ev) => {
+    const pasted = ev.clipboardData?.getData('text') || '';
+    if (pasted && enforceLocalSecretGuard(pasted, els.nodeInput)) {
+      ev.preventDefault();
+    }
+  });
+
+  els.nodeInput.addEventListener('input', () => {
+    const val = els.nodeInput.value;
+    if (enforceLocalSecretGuard(val, els.nodeInput)) {
+      return;
+    }
+    const rt = appState?.runtime || {};
+    els.nodeHint.className = 'field-hint';
+    els.nodeHint.textContent = rt.isPreviewMode
+      ? 'Preview SSRF protection blocks RFC1918, 127.0.0.1, localhost, and link-local hosts.'
+      : 'SoloHost local TCP :31400 probe. Disable NODE_PROBE_ENABLED if router lacks hairpin NAT.';
   });
 
   els.watchForm.addEventListener('submit', (ev) => {

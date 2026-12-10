@@ -4,7 +4,7 @@
 // - Supports on-demand watch requests from the dashboard UI
 // - Enforces zero-secret validation server-side as defense in depth
 
-import { validatePublicKey } from './guard.js';
+import { detectSecretMaterial, validatePublicKey } from './guard.js';
 import { HorizonClient } from './horizon.js';
 import { ReceiptLedger } from './ledger.js';
 import { parseHostPort, probeNodeTcp } from './probe.js';
@@ -42,17 +42,27 @@ export class LockGuardEngine {
       liveSnapshot: null,
       liveSweeper: { status: 'PROTECTED', anomalyCount: 0, maxOutflowRatioPct: 0, events: [] },
       liveLockupWarnings: [],
-      liveNodeProbe: {
-        status: config.nodeProbeEnabled ? (config.nodeHost ? 'PENDING' : 'UNCONFIGURED') : 'DISABLED',
-        reachable: null,
-        host: config.nodeHost || '',
-        port: config.nodePort,
-        latencyMs: null,
-        checkedAt: null,
-        message: config.nodeProbeEnabled
-          ? (config.nodeHost ? 'Awaiting first probe.' : 'Enter an optional Node host to probe TCP :31400.')
-          : 'Node :31400 probe disabled (recommended for non-hairpin NAT routers).',
-      },
+      liveNodeProbe: config.isPreviewMode
+        ? {
+            status: 'READY_SSRF_GUARDED',
+            reachable: null,
+            host: '',
+            port: config.nodePort,
+            latencyMs: null,
+            checkedAt: null,
+            message: 'Enter a public Node Host :31400 above to probe (RFC1918/loopback/IPv6 private ranges blocked).',
+          }
+        : {
+            status: config.nodeProbeEnabled ? (config.nodeHost ? 'PENDING' : 'UNCONFIGURED') : 'DISABLED',
+            reachable: null,
+            host: config.nodeHost || '',
+            port: config.nodePort,
+            latencyMs: null,
+            checkedAt: null,
+            message: config.nodeProbeEnabled
+              ? (config.nodeHost ? 'Awaiting first probe.' : 'Enter an optional Node host above or set NODE_HOST in SoloHost.')
+              : 'Node :31400 probe disabled (recommended for non-hairpin NAT routers).',
+          },
       replayResult: null,
       serverBlockedSecretsCount: 0,
       lastPollAt: null,
@@ -194,6 +204,16 @@ export class LockGuardEngine {
    * Probes a Node TCP :31400 target with preview-mode SSRF enforcement.
    */
   async probeNode(rawTarget) {
+    const secretCheck = detectSecretMaterial(rawTarget);
+    if (secretCheck.isSecret) {
+      this.state.serverBlockedSecretsCount += 1;
+      const err = new Error(secretCheck.reason);
+      err.status = 400;
+      err.code = secretCheck.code;
+      err.blockedSecret = true;
+      throw err;
+    }
+
     const parsed = parseHostPort(rawTarget, this.config.nodePort);
     const enabled = this.config.isPreviewMode ? true : this.config.nodeProbeEnabled;
     const result = await probeNodeTcp({

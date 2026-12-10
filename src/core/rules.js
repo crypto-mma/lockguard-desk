@@ -1,7 +1,8 @@
 // Rule Engine & Deterministic Event Hashing for LockGuard Desk:
 // 1. Lockup Warning (LOCKUP_WARNING): D-7 / D-1 / H-1 tiers + configurable LOCKUP_WARN_HOURS
-// 2. Sweeper Outflow Guard (SWEEPER_ALERT): >= SWEEPER_THRESHOLD_PCT (default 85%) outflow
-//    to address(es) outside ALLOWED_RECIPIENTS
+// 2. Sweeper Outflow Guard (SWEEPER_ALERT): full chronological 60-minute sliding window across
+//    ALL outgoing payments to detect rapid outflow >= SWEEPER_THRESHOLD_PCT (default 85%)
+//    to address(es) outside ALLOWED_RECIPIENTS (even when followed later by benign payments)
 // 3. Node :31400 Health (NODE_DOWN / NODE_RECOVERED): tracks outage start and seals
 //    downtime duration receipt on recovery.
 
@@ -81,9 +82,10 @@ export function evaluateLockupRules(snapshot, options = {}) {
 }
 
 /**
- * Evaluates recent outgoing payments against the Sweeper Outflow heuristic.
- * Flags rapid outflow >= thresholdPct (default 85%) of pre-outflow available balance
- * directed to recipient(s) outside ALLOWED_RECIPIENTS within a sliding window (default 60m).
+ * Evaluates ALL outgoing payments using a chronological sliding window (default 60 minutes).
+ * Detects peak rapid outflow >= thresholdPct (default 85%) of pre-window available balance
+ * directed to recipient(s) outside ALLOWED_RECIPIENTS, even if followed hours later by
+ * small benign transactions.
  */
 export function evaluateSweeperRule(snapshot, options = {}) {
   const thresholdPct = options.sweeperThresholdPct ?? 85;
@@ -95,54 +97,102 @@ export function evaluateSweeperRule(snapshot, options = {}) {
   const sourceMode = snapshot.sourceMode || 'LIVE_MAINNET';
 
   const payments = Array.isArray(snapshot.payments) ? snapshot.payments : [];
-  const outgoing = payments.filter((p) => p.direction === 'OUT' && p.amount > 0);
+  const allOutgoing = payments
+    .filter((p) => p.direction === 'OUT' && Number(p.amount) > 0)
+    .map((p) => ({
+      ...p,
+      amount: Number(p.amount),
+      tsMs: Date.parse(p.createdAt || snapshot.fetchedAt || ''),
+    }))
+    .filter((p) => Number.isFinite(p.tsMs))
+    .sort((a, b) => a.tsMs - b.tsMs);
 
-  if (outgoing.length === 0) {
+  if (allOutgoing.length === 0) {
     return {
       status: 'PROTECTED',
       anomalyCount: 0,
       maxOutflowRatioPct: 0,
+      peakWindow: null,
       events: [],
     };
   }
 
-  const unauthorizedOutgoing = outgoing.filter((p) => !allowedSet.has(String(p.to || '').toUpperCase()));
-  if (unauthorizedOutgoing.length === 0) {
+  const unauthorized = allOutgoing.filter((p) => !allowedSet.has(String(p.to || '').toUpperCase()));
+  if (unauthorized.length === 0) {
     return {
       status: 'PROTECTED',
       anomalyCount: 0,
       maxOutflowRatioPct: 0,
+      peakWindow: null,
       events: [],
     };
   }
 
-  // Group unauthorized outflows within sliding window from the most recent outgoing tx
-  const sorted = [...unauthorizedOutgoing].sort(
-    (a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0)
-  );
-  const anchorMs = Date.parse(sorted[0].createdAt || snapshot.fetchedAt || Date.now());
   const windowMs = windowMinutes * 60 * 1000;
-  const burst = sorted.filter((p) => {
-    const ts = Date.parse(p.createdAt || 0);
-    return Number.isFinite(ts) && anchorMs - ts <= windowMs;
-  });
+  const currentAvail = Math.max(0, Number(snapshot.availableBalance) || 0);
 
-  const burstTotal = burst.reduce((sum, p) => sum + p.amount, 0);
-  const currentAvail = Number(snapshot.availableBalance) || 0;
-  // Reconstruct estimated pre-outflow balance: current available + burst outflow
-  const preBalance = currentAvail + burstTotal;
-  const outflowRatioPct = preBalance > 0 ? Number(((burstTotal / preBalance) * 100).toFixed(2)) : 0;
+  // Suffix sum of ALL outgoing amounts occurring after timestamp t (for pre-window balance estimation)
+  const suffixOutgoingAfter = (endTsMs, endId) => {
+    let sum = 0;
+    for (let k = allOutgoing.length - 1; k >= 0; k -= 1) {
+      const p = allOutgoing[k];
+      if (p.tsMs > endTsMs || (p.tsMs === endTsMs && endId && p.id > endId)) {
+        sum += p.amount;
+      } else if (p.tsMs < endTsMs) {
+        break;
+      }
+    }
+    return sum;
+  };
 
-  if (burstTotal >= minOutflowPi && outflowRatioPct >= thresholdPct) {
-    const uniqueRecipients = [...new Set(burst.map((p) => p.to))];
-    const topTx = burst[0];
+  let best = null;
+  let right = 0;
+  let runningTotal = 0;
+
+  for (let left = 0; left < unauthorized.length; left += 1) {
+    while (right < unauthorized.length && unauthorized[right].tsMs - unauthorized[left].tsMs <= windowMs) {
+      runningTotal += unauthorized[right].amount;
+      right += 1;
+    }
+
+    const slice = unauthorized.slice(left, right);
+    const windowStartMs = slice[0].tsMs;
+    const lastTx = slice[slice.length - 1];
+    const windowEndMs = lastTx.tsMs;
+    const outflowAfterWindow = suffixOutgoingAfter(windowEndMs, lastTx.id);
+    const preBalance = currentAvail + outflowAfterWindow + runningTotal;
+    const ratioPct = preBalance > 0 ? Number(((runningTotal / preBalance) * 100).toFixed(2)) : 0;
+
+    if (
+      !best ||
+      ratioPct > best.ratioPct ||
+      (ratioPct === best.ratioPct && runningTotal > best.outflowTotalPi)
+    ) {
+      best = {
+        windowStart: new Date(windowStartMs).toISOString(),
+        windowEnd: new Date(windowEndMs).toISOString(),
+        outflowTotalPi: Number(runningTotal.toFixed(7)),
+        preBalancePi: Number(preBalance.toFixed(7)),
+        ratioPct,
+        paymentIds: slice.map((p) => p.id || p.transactionHash || ''),
+        recipients: [...new Set(slice.map((p) => p.to).filter(Boolean))],
+        txCount: slice.length,
+        latestTx: lastTx,
+      };
+    }
+
+    runningTotal -= unauthorized[left].amount;
+  }
+
+  if (best && best.outflowTotalPi >= minOutflowPi && best.ratioPct >= thresholdPct) {
+    const topTx = best.latestTx;
     const eventHash = computeEventHash([
       sourceMode,
       'SWEEPER_ALERT',
       snapshot.publicKey,
-      topTx.id || topTx.transactionHash,
-      burstTotal.toFixed(4),
-      uniqueRecipients.join(','),
+      best.paymentIds.join(','),
+      best.outflowTotalPi.toFixed(4),
+      best.recipients.join(','),
     ]);
 
     const event = {
@@ -151,33 +201,52 @@ export function evaluateSweeperRule(snapshot, options = {}) {
       eventType: 'SWEEPER_ALERT',
       severity: 'ALERT',
       publicKey: snapshot.publicKey,
-      summary: `Sweeper outflow detected: ${burstTotal.toFixed(2)} Pi (${outflowRatioPct}% of available balance) sent to ${uniqueRecipients.length} non-allowlisted address(es)`,
+      summary: `Sweeper outflow detected: ${best.outflowTotalPi.toFixed(2)} Pi (${best.ratioPct}% of pre-window balance) sent to ${best.recipients.length} non-allowlisted address(es)`,
       timestamp: topTx.createdAt || snapshot.fetchedAt,
       explorerUrl: topTx.explorerUrl || snapshot.explorerAccountUrl,
       metadata: {
-        outflowPi: Number(burstTotal.toFixed(7)),
-        preBalancePi: Number(preBalance.toFixed(7)),
+        outflowTotalPi: best.outflowTotalPi,
+        outflowPi: best.outflowTotalPi,
+        preBalancePi: best.preBalancePi,
         remainingBalancePi: Number(currentAvail.toFixed(7)),
-        outflowRatioPct,
+        ratioPct: best.ratioPct,
+        outflowRatioPct: best.ratioPct,
         thresholdPct,
-        txCount: burst.length,
-        recipients: uniqueRecipients,
+        windowMinutes,
+        windowStart: best.windowStart,
+        windowEnd: best.windowEnd,
+        paymentIds: best.paymentIds,
+        txCount: best.txCount,
+        recipients: best.recipients,
         latestTxHash: topTx.transactionHash || null,
       },
     };
 
+    const { latestTx: _unused, ...peakWindow } = best;
     return {
       status: 'ALERT',
       anomalyCount: 1,
-      maxOutflowRatioPct: outflowRatioPct,
+      maxOutflowRatioPct: best.ratioPct,
+      peakWindow,
       events: [event],
     };
   }
 
+  const peakWindow = best
+    ? {
+        windowStart: best.windowStart,
+        windowEnd: best.windowEnd,
+        outflowTotalPi: best.outflowTotalPi,
+        ratioPct: best.ratioPct,
+        paymentIds: best.paymentIds,
+      }
+    : null;
+
   return {
     status: 'PROTECTED',
     anomalyCount: 0,
-    maxOutflowRatioPct: outflowRatioPct,
+    maxOutflowRatioPct: best ? best.ratioPct : 0,
+    peakWindow,
     events: [],
   };
 }
