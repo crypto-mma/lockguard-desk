@@ -1,6 +1,6 @@
 {
   "benchmarkVersion": "1.0.0",
-  "measuredAt": "2026-12-10T16:55:08.144Z",
+  "measuredAt": "2026-12-10T17:14:33.028Z",
   "nodeVersion": "v22.23.5",
   "platform": "darwin-arm64",
   "poll_interval_sec": 10,
@@ -22,12 +22,12 @@
     "samplePublicKey": "GBKIF7SEHC5H2GQ4I3HMAN3L4X3WJA6ONPTSM3LXFQWDWWQTCFKNCGNG",
     "probes": 10,
     "failures": 0,
-    "p50LatencyMs": 151,
-    "p95LatencyMs": 527,
-    "minLatencyMs": 144,
-    "maxLatencyMs": 527,
+    "p50LatencyMs": 144,
+    "p95LatencyMs": 550,
+    "minLatencyMs": 139,
+    "maxLatencyMs": 550,
     "rateLimitHeader": 101,
-    "latestLedger": 30197679,
+    "latestLedger": 30197912,
     "availableBalancePi": 1141.545026,
     "claimableBalancesParsed": 14,
     "predicateStates": {
@@ -44,8 +44,8 @@
     "runs": 20,
     "scenariosPerRun": 6,
     "scenarioPassRatePct": 100,
-    "sealLatencyP50Ms": 0.014,
-    "sealLatencyP95Ms": 0.035,
+    "sealLatencyP50Ms": 0.016,
+    "sealLatencyP95Ms": 0.077,
     "falseAlertsUnderHorizon429": 0,
     "zeroByteSecretRejectionOk": true,
     "oneByteTamperDetection": {
@@ -90,12 +90,12 @@
   },
   "real7dPaymentReplay": {
     "sourceMode": "LIVE_MAINNET",
-    "fetchedAt": "2026-12-10T16:55:10.847Z",
+    "fetchedAt": "2026-12-10T17:14:37.534Z",
     "windowDays": 7,
     "sweeperThresholdPct": 85,
-    "accountsSampled": 4,
-    "totalOutgoingPayments7d": 139,
-    "naiveBaselineAlerts": 139,
+    "accountsSampled": 3,
+    "totalOutgoingPayments7d": 100,
+    "naiveBaselineAlerts": 100,
     "naiveBaselineAlertRatePct": 100,
     "lockguardSweeperAlerts": 0,
     "lockguardAlertRatePct": 0,
@@ -110,22 +110,15 @@
         "lockguardAlert": false
       },
       {
-        "publicKeyShort": "GCK763...MUME",
-        "availableBalancePi": 4180.3633,
+        "publicKeyShort": "GBNULN...BW6C",
+        "availableBalancePi": 184.26,
         "outgoingPayments7d": 50,
-        "maxOutflowRatioPct": 5.64,
-        "lockguardAlert": false
-      },
-      {
-        "publicKeyShort": "GC3DIW...BW3Y",
-        "availableBalancePi": 315526.1525,
-        "outgoingPayments7d": 39,
-        "maxOutflowRatioPct": 0.65,
+        "maxOutflowRatioPct": 0.01,
         "lockguardAlert": false
       },
       {
         "publicKeyShort": "GCKU22...GG4Z",
-        "availableBalancePi": 1745.0381,
+        "availableBalancePi": 1514.0045,
         "outgoingPayments7d": 50,
         "maxOutflowRatioPct": 0,
         "lockguardAlert": false
@@ -134,13 +127,13 @@
   },
   "scaleAndResources": {
     "receiptsCount": 10000,
-    "insert10kBatchMs": 213.24,
-    "verifyChain10kMs": 22.18,
+    "insert10kBatchMs": 1343.08,
+    "verifyChain10kMs": 106.31,
     "verifyChain10kOk": true,
     "tamperSeq5000Detected": true,
     "tamperSeq5000Message": "CHAIN TAMPERED @ seq #5000",
     "sqlite10kDbSizeKb": 7216,
-    "idleNodeRssMb": 58.78,
+    "idleNodeRssMb": 46.92,
     "docker": {
       "docker_daemon": "available",
       "imageTag": "ghcr.io/crypto-mma/lockguard-desk:v1.0.0",

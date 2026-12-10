@@ -55,10 +55,16 @@ function lintSolohostPackage() {
   if (/ghcr\.io\/(?!crypto-mma\/)/i.test(compose + config)) violations.push('unexpected GHCR namespace');
   if (/\u2014/.test(compose + config)) violations.push('forbidden em dash');
 
-  // Run official validate_api.py if present in /tmp or SOLOHOST_VALIDATOR_PATH
-  const validatorPath = process.env.SOLOHOST_VALIDATOR_PATH || '/tmp/solohost_validate_api.py';
+  // Run official pi-node/solohost validate_api.py when SOLOHOST_VALIDATOR_PATH is set
+  // or when a local checkout exists at standard relative paths
+  const candidateValidators = [
+    process.env.SOLOHOST_VALIDATOR_PATH,
+    path.join(REPO_ROOT, 'skills', 'solohost-package', 'scripts', 'validate_api.py'),
+    path.resolve(REPO_ROOT, '..', 'solohost', 'skills', 'solohost-package', 'scripts', 'validate_api.py'),
+  ].filter(Boolean);
+  const validatorPath = candidateValidators.find((p) => fs.existsSync(p)) || null;
   let officialValidator = { available: false, validateResult: null, previewEnvResult: null };
-  if (fs.existsSync(validatorPath)) {
+  if (validatorPath) {
     officialValidator.available = true;
     try {
       const outValidate = execFileSync('python3', [validatorPath, path.join(REPO_ROOT, 'solohost')], {
