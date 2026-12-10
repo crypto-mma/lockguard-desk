@@ -18,5 +18,5 @@ LockGuard Desk queries publicly accessible Pi Mainnet Horizon API endpoints (`ht
 ## 4. Optional Webhooks
 If you explicitly configure `WEBHOOK_URL` in SoloHost local mode, alert payloads for `WARN` and `ALERT` receipts are sent directly from your local container to your chosen endpoint (Discord, Slack, or generic JSON). `WEBHOOK_URL` is stored as a `password` option with `preserve_if_blank: true` and is never printed in logs or UI responses.
 
-## 5. No Accounts, Cookies, or Trackers
-LockGuard Desk requires no sign-in and uses no cookies, third-party analytics, or advertising trackers.
+## 5. No Accounts, Tracking Cookies, or Trackers
+LockGuard Desk requires no sign-in and uses no tracking cookies, third-party analytics, or advertising trackers. Stateless preview mode (`PREVIEW_MODE=read-only-stateless`) sets only an opaque `HttpOnly` session cookie (`lg_preview_sid`) to keep each visitor's in-memory session isolated. SoloHost local mode sets no cookies.

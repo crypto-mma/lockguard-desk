@@ -627,7 +627,7 @@
     openModal(
       'Privacy Policy',
       `
-        <p>LockGuard Desk is a login-free, read-only Pi Mainnet monitoring tool. No cookies, accounts, trackers, or secret keys are collected.</p>
+        <p>LockGuard Desk is a login-free, read-only Pi Mainnet monitoring tool. No accounts, tracking cookies, trackers, or secret keys are collected. Stateless preview mode sets only an opaque HttpOnly session cookie (<code>lg_preview_sid</code>) to isolate each visitor's in-memory session.</p>
         <p>In <code>PREVIEW_MODE=read-only-stateless</code>, 0 bytes are persisted to disk. In SoloHost local mode, tamper-evident receipts stay strictly on your local Docker volume (<code>/data/lockguard.db</code>).</p>
         <p><a class="card-link" href="/privacy">Open full standalone /privacy page -&gt;</a></p>
       `

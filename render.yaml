@@ -1,0 +1,21 @@
+# Render Blueprint: free-tier read-only HTTPS preview of LockGuard Desk.
+# Deploy: https://render.com/deploy?repo=https://github.com/crypto-mma/lockguard-desk
+# Stateless preview keeps every visitor in an isolated in-memory session and
+# writes 0 bytes to disk, so no persistent disk is needed on the free plan.
+services:
+  - type: web
+    name: lockguard-desk-preview
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PREVIEW_MODE
+        value: read-only-stateless
+      - key: TRUST_PROXY
+        value: "true"
+      - key: PORT
+        value: "8080"
