@@ -1,0 +1,9 @@
+node_modules/
+.env
+solohost/.env
+data/
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+tmp/
