@@ -1,0 +1,99 @@
+title: LockGuard Desk Configuration
+eyebrow: SoloHost Security Watchtower
+description: Configure read-only Pi Mainnet public key monitoring, sweeper outflow thresholds, Node TCP 31400 reachability probing, and optional webhook alerts. Never enter passphrases or S... secret keys.
+footer_hint: Zero-Secret Guarantee - LockGuard Desk accepts 56-character G... public keys only and stores SHA-256 receipts locally in its Docker named volume.
+output_file: .env
+after_save: Configuration saved. Restart or reinstall LockGuard Desk in SoloHost to apply updated settings.
+
+fixed_values:
+  - name: PORT
+    value: "18420"
+  - name: PREVIEW_MODE
+    value: "solohost"
+  - name: DATA_DIR
+    value: "/data"
+
+fields:
+  - name: WATCH_PUBLIC_KEYS
+    label: Watch-Only Public Keys (G...)
+    type: text
+    required: false
+    default: ""
+    help: Comma-separated 56-character Pi Mainnet G... public keys to monitor continuously. Leave blank to watch on demand in the UI. Secret keys (S...) and seed phrases are blocked.
+    env_comment: Watch-only G... public keys (comma-separated, never secret seeds)
+
+  - name: ALLOWED_RECIPIENTS
+    label: Allowed Recipient Public Keys
+    type: text
+    required: false
+    default: ""
+    help: Comma-separated G... public keys trusted as normal destinations. Rapid outflows outside this list trigger the Sweeper Outflow Guard.
+    env_comment: Trusted G... destinations excluded from sweeper outflow alerts
+
+  - name: NODE_PROBE_ENABLED
+    label: Enable Node TCP 31400 Probe
+    type: select
+    required: true
+    default: "true"
+    help: Set to false if your router does not support hairpin NAT when probing your own public IP from inside the local network.
+    options:
+      - value: "true"
+        label: Enabled (probe configured Node host)
+      - value: "false"
+        label: Disabled (skip TCP 31400 probe for non-hairpin NAT routers)
+    env_comment: Toggle TCP 31400 reachability probe
+
+  - name: NODE_HOST
+    label: Pi Node Host or IP
+    type: text
+    required: false
+    default: ""
+    help: Optional hostname or LAN/public IP of your Pi Node for TCP reachability monitoring (for example node.example.com or your LAN IP).
+    visible_if:
+      field: NODE_PROBE_ENABLED
+      in: ["true"]
+    env_comment: Optional Pi Node host or IP for TCP reachability probe
+
+  - name: NODE_PORT
+    label: Pi Node TCP Port
+    type: number
+    required: true
+    default: "31400"
+    help: TCP port to probe for Pi Node reachability. Valid range 1 to 65535 (default 31400).
+    visible_if:
+      field: NODE_PROBE_ENABLED
+      in: ["true"]
+    env_comment: Pi Node TCP port (default 31400)
+
+  - name: POLL_INTERVAL_SEC
+    label: Horizon Polling Interval (seconds)
+    type: number
+    required: true
+    default: "30"
+    help: Background polling cadence in seconds. Minimum enforced by app is 10 seconds to stay well within Pi Mainnet Horizon rate limits (101 req/min).
+    env_comment: Polling interval in seconds (app enforces floor >= 10)
+
+  - name: LOCKUP_WARN_HOURS
+    label: Lockup Warning Window (hours)
+    type: number
+    required: true
+    default: "24"
+    help: Emit a LOCKUP_WARNING receipt when a claimable balance unlocks within this many hours (valid range 1 to 8760, default 24).
+    env_comment: Lockup warning threshold in hours before unlock
+
+  - name: SWEEPER_THRESHOLD_PCT
+    label: Sweeper Outflow Alert Threshold (%)
+    type: number
+    required: true
+    default: "85"
+    help: Percentage of available Pi balance flowing rapidly to non-allowlisted destinations before triggering SWEEPER_ALERT (valid range 10 to 100, default 85).
+    env_comment: Sweeper outflow ratio percentage threshold (10 to 100)
+
+  - name: WEBHOOK_URL
+    label: Alert Webhook URL (Discord / Slack / Generic JSON)
+    type: password
+    required: false
+    default: ""
+    preserve_if_blank: true
+    help: Optional webhook URL for WARN and ALERT receipts. Leave blank when re-saving to keep your previously stored webhook URL. Never printed in logs or UI.
+    env_comment: Optional Discord/Slack/JSON webhook URL (kept private)

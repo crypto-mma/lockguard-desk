@@ -1,0 +1,31 @@
+services:
+  lockguard-desk:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    environment:
+      PREVIEW_MODE: ${PREVIEW_MODE:-solohost}
+      DATA_DIR: /data
+      WATCH_PUBLIC_KEYS: ${WATCH_PUBLIC_KEYS:-}
+      ALLOWED_RECIPIENTS: ${ALLOWED_RECIPIENTS:-}
+      NODE_HOST: ${NODE_HOST:-}
+      NODE_PORT: ${NODE_PORT:-31400}
+      NODE_PROBE_ENABLED: ${NODE_PROBE_ENABLED:-true}
+      POLL_INTERVAL_SEC: ${POLL_INTERVAL_SEC:-30}
+      LOCKUP_WARN_HOURS: ${LOCKUP_WARN_HOURS:-24}
+      SWEEPER_THRESHOLD_PCT: ${SWEEPER_THRESHOLD_PCT:-85}
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+    volumes:
+      - lockguard_dev_data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  lockguard_dev_data:
