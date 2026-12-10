@@ -51,12 +51,21 @@ export function loadConfig(env = process.env) {
 
   const nodeHost = String(env.NODE_HOST || '').trim();
   const nodePort = parseBoundedInt(env.NODE_PORT, 31400, 1, 65535);
-  const nodeProbeEnabled = parseBool(env.NODE_PROBE_ENABLED, !isPreviewMode);
+  // In preview mode, on-demand public TCP probing is enabled under strict SSRF guards
+  const nodeProbeEnabled = isPreviewMode ? true : parseBool(env.NODE_PROBE_ENABLED, true);
 
   const dataDir = isPreviewMode ? ':memory:' : path.resolve(String(env.DATA_DIR || './data'));
   const dbPath = isPreviewMode ? ':memory:' : path.join(dataDir, 'lockguard.db');
   const webhookUrl = isPreviewMode ? '' : String(env.WEBHOOK_URL || '').trim();
   const rateLimitPerMin = parseBoundedInt(env.RATE_LIMIT_PER_MIN, 60, 5, 600);
+
+  // Reverse proxy header trust (default false so callers cannot spoof X-Forwarded-For)
+  const trustProxy = parseBool(env.TRUST_PROXY, false);
+  const trustedProxies = parseList(env.TRUSTED_PROXIES);
+
+  // Preview visitor session isolation bounds
+  const maxPreviewSessions = parseBoundedInt(env.MAX_PREVIEW_SESSIONS, 200, 10, 2000);
+  const previewSessionTtlMs = parseBoundedInt(env.PREVIEW_SESSION_TTL_MIN, 30, 1, 240) * 60 * 1000;
 
   return {
     port,
@@ -78,6 +87,10 @@ export function loadConfig(env = process.env) {
     dbPath,
     webhookUrl,
     rateLimitPerMin,
+    trustProxy,
+    trustedProxies,
+    maxPreviewSessions,
+    previewSessionTtlMs,
     samplePublicKey: SAMPLE_MAINNET_PUBLIC_KEY,
   };
 }

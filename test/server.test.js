@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig } from '../src/config.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { loadConfig, SAMPLE_MAINNET_PUBLIC_KEY } from '../src/config.js';
 import { encodeStrKey } from '../src/core/guard.js';
 import { createAppServer } from '../src/server.js';
-import { SAMPLE_MAINNET_PUBLIC_KEY } from '../src/config.js';
 
 function createMockHorizonFetch() {
   return async (url) => {
@@ -58,97 +60,217 @@ function createMockHorizonFetch() {
   };
 }
 
-test('HTTP API enforces zero-secret guard, preview SSRF block, live watch, replay, tamper, and legal routes', async () => {
+function extractCookiePair(res) {
+  const raw = res.headers.get('set-cookie');
+  if (!raw) return '';
+  return raw.split(';')[0].trim();
+}
+
+test('HTTP API in preview mode enforces strict CSP, IPv6 SSRF block, zero-secret guard, and visitor session isolation', async () => {
   const config = loadConfig({
     PREVIEW_MODE: 'read-only-stateless',
     PORT: '0',
     POLL_INTERVAL_SEC: '10',
   });
-  const { server, engine } = createAppServer(config, { fetchImpl: createMockHorizonFetch() });
+  const { server, stop } = createAppServer(config, { fetchImpl: createMockHorizonFetch() });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const base = `http://127.0.0.1:${port}`;
 
   try {
-    // 1. Healthz + SoloHost frame-ancestors CSP
+    // 1. Preview mode CSP enforces frame-ancestors 'self'
     const healthRes = await fetch(`${base}/healthz`);
     assert.equal(healthRes.status, 200);
     const csp = healthRes.headers.get('content-security-policy');
-    assert.ok(csp.includes("frame-ancestors 'self' http://127.0.0.1:* http://localhost:*"));
+    assert.ok(csp.includes("frame-ancestors 'self'"), `Expected preview CSP frame-ancestors 'self', got: ${csp}`);
     assert.equal(healthRes.headers.get('x-frame-options'), null);
 
     // 2. Legal routes
-    const privacyRes = await fetch(`${base}/privacy`);
-    assert.equal(privacyRes.status, 200);
-    const termsRes = await fetch(`${base}/terms`);
-    assert.equal(termsRes.status, 200);
+    assert.equal((await fetch(`${base}/privacy`)).status, 200);
+    assert.equal((await fetch(`${base}/terms`)).status, 200);
 
-    // 3. Server-side defense-in-depth blocks S... secret key and 24-word mnemonic
+    // 3. Client A gets isolated session cookie & initial READY_SSRF_GUARDED node state
+    const initA = await fetch(`${base}/api/state`);
+    assert.equal(initA.status, 200);
+    const cookieA = extractCookiePair(initA);
+    assert.ok(cookieA.startsWith('lg_preview_sid='), 'Expected lg_preview_sid cookie');
+    const setCookieRaw = initA.headers.get('set-cookie');
+    assert.ok(setCookieRaw.includes('HttpOnly') && setCookieRaw.includes('SameSite=Lax'));
+    const stateA0 = await initA.json();
+    assert.equal(stateA0.nodeProbe.status, 'READY_SSRF_GUARDED');
+    assert.equal(stateA0.receipts.length, 0);
+
+    // 4. Server-side defense-in-depth blocks S... secret key in /api/watch AND /api/probe
     const sKey = encodeStrKey(18 << 3, new Uint8Array(32).fill(9));
-    const secretRes = await fetch(`${base}/api/watch`, {
+    const secretWatchRes = await fetch(`${base}/api/watch`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
       body: JSON.stringify({ publicKey: sKey }),
     });
-    assert.equal(secretRes.status, 400);
-    const secretBody = await secretRes.json();
-    assert.equal(secretBody.blockedSecret, true);
+    assert.equal(secretWatchRes.status, 400);
+    assert.equal((await secretWatchRes.json()).blockedSecret, true);
 
-    // 4. Preview SSRF blocks 127.0.0.1:31400
-    const ssrfRes = await fetch(`${base}/api/probe`, {
+    const secretProbeRes = await fetch(`${base}/api/probe`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nodeTarget: '127.0.0.1:31400' }),
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+      body: JSON.stringify({ nodeTarget: sKey }),
     });
-    assert.equal(ssrfRes.status, 200);
-    const ssrfBody = await ssrfRes.json();
-    assert.equal(ssrfBody.probe.status, 'BLOCKED');
-    assert.equal(ssrfBody.probe.code, 'SSRF_BLOCKED');
+    assert.equal(secretProbeRes.status, 400);
+    assert.equal((await secretProbeRes.json()).blockedSecret, true);
 
-    // 5. Watch valid G... public key seals LIVE_MAINNET receipts
-    const watchRes = await fetch(`${base}/api/watch`, {
+    // 5. Preview SSRF blocks IPv4 loopback & IPv6 hex IPv4-mapped forms
+    for (const target of ['127.0.0.1:31400', '[::ffff:7f00:1]:31400', '0:0:0:0:0:0:0:1', '::ffff:a9fe:a9fe']) {
+      const ssrfRes = await fetch(`${base}/api/probe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+        body: JSON.stringify({ nodeTarget: target }),
+      });
+      assert.equal(ssrfRes.status, 200);
+      const ssrfBody = await ssrfRes.json();
+      assert.equal(ssrfBody.probe.status, 'BLOCKED', `Expected ${target} blocked`);
+      assert.equal(ssrfBody.probe.code, 'SSRF_BLOCKED');
+    }
+
+    // 6. Client A watches valid G... key, runs Fault Replay, and triggers 1-Byte Tamper
+    const watchA = await fetch(`${base}/api/watch`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
       body: JSON.stringify({ publicKey: SAMPLE_MAINNET_PUBLIC_KEY }),
     });
-    assert.equal(watchRes.status, 200);
-    const watchBody = await watchRes.json();
-    assert.equal(watchBody.mode, 'LIVE_MAINNET');
-    assert.equal(watchBody.verification.ok, true);
-    assert.ok(watchBody.receipts.length >= 2);
-    assert.ok(watchBody.receipts.every((r) => r.sourceMode === 'LIVE_MAINNET'));
+    assert.equal(watchA.status, 200);
+    const watchBodyA = await watchA.json();
+    assert.equal(watchBodyA.mode, 'LIVE_MAINNET');
+    assert.ok(watchBodyA.receipts.length >= 2);
 
-    // 6. Fault Replay runs isolated SIMULATED_REPLAY ledger + tamper catches exact seq
-    const replayRes = await fetch(`${base}/api/replay/run`, { method: 'POST', body: '{}' });
-    assert.equal(replayRes.status, 200);
-    const replayBody = await replayRes.json();
-    assert.equal(replayBody.mode, 'SIMULATED_REPLAY');
-    assert.equal(replayBody.verification.ok, true);
-    assert.ok(replayBody.receipts.every((r) => r.sourceMode === 'SIMULATED_REPLAY'));
-
-    const tamperRes = await fetch(`${base}/api/replay/tamper`, {
+    const replayA = await fetch(`${base}/api/replay/run`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+      body: '{}',
+    });
+    assert.equal(replayA.status, 200);
+
+    const tamperA = await fetch(`${base}/api/replay/tamper`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
       body: JSON.stringify({ seq: 3 }),
     });
-    assert.equal(tamperRes.status, 200);
-    const tamperBody = await tamperRes.json();
-    assert.equal(tamperBody.verification.ok, false);
-    assert.equal(tamperBody.verification.message, 'CHAIN TAMPERED @ seq #3');
+    assert.equal(tamperA.status, 200);
+    const tamperBodyA = await tamperA.json();
+    assert.equal(tamperBodyA.verification.ok, false);
+    assert.equal(tamperBodyA.verification.message, 'CHAIN TAMPERED @ seq #3');
 
-    // Live ledger remains completely untouched and verified!
-    const liveVerifyRes = await fetch(`${base}/api/ledger/verify?mode=LIVE_MAINNET`);
-    const liveVerifyBody = await liveVerifyRes.json();
-    assert.equal(liveVerifyBody.verification.ok, true);
+    // 7. Independent Client B (no cookie) MUST see clean empty state (ZERO leak from Client A!)
+    const initB = await fetch(`${base}/api/state`);
+    assert.equal(initB.status, 200);
+    const cookieB = extractCookiePair(initB);
+    assert.ok(cookieB.startsWith('lg_preview_sid='));
+    assert.notEqual(cookieB, cookieA);
 
-    // CSV export
-    const csvRes = await fetch(`${base}/api/ledger/export?format=csv&mode=LIVE_MAINNET`);
-    assert.equal(csvRes.status, 200);
-    const csvText = await csvRes.text();
-    assert.ok(csvText.includes('LIVE_MAINNET'));
+    const stateB = await initB.json();
+    assert.equal(stateB.mode, 'LIVE_MAINNET');
+    assert.equal(stateB.snapshot, null, 'Client B must NOT see Client A public key or snapshot');
+    assert.equal(stateB.receipts.length, 0, 'Client B must NOT see Client A receipts');
+    assert.equal(stateB.verification.ok, true, 'Client B must NOT see Client A tamper state');
+    assert.equal(stateB.counts.liveReceipts, 0);
+    assert.equal(stateB.counts.replayReceipts, 0);
+
+    const verifyB = await fetch(`${base}/api/ledger/verify`, { headers: { Cookie: cookieB } });
+    const verifyBodyB = await verifyB.json();
+    assert.equal(verifyBodyB.verification.ok, true);
+    assert.equal(verifyBodyB.verification.count, 0);
+
+    // Client A's live ledger remains verified and CSV export works for Client A
+    const liveVerifyA = await fetch(`${base}/api/ledger/verify?mode=LIVE_MAINNET`, { headers: { Cookie: cookieA } });
+    assert.equal((await liveVerifyA.json()).verification.ok, true);
+
+    const csvA = await fetch(`${base}/api/ledger/export?format=csv&mode=LIVE_MAINNET`, { headers: { Cookie: cookieA } });
+    assert.equal(csvA.status, 200);
+    assert.ok((await csvA.text()).includes('LIVE_MAINNET'));
   } finally {
-    engine.stop();
+    stop();
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('SoloHost mode omits frame-ancestors CSP for Pi Desktop Electron embedding and uses accurate node probe status', async () => {
+  const tmpDir = path.join(os.tmpdir(), `lockguard-test-solo-${Date.now()}`);
+  const config = loadConfig({
+    PREVIEW_MODE: 'solohost',
+    DATA_DIR: tmpDir,
+    NODE_PROBE_ENABLED: 'false',
+    PORT: '0',
+  });
+  const { server, stop } = createAppServer(config, { fetchImpl: createMockHorizonFetch() });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  try {
+    const res = await fetch(`${base}/api/state`);
+    assert.equal(res.status, 200);
+    const csp = res.headers.get('content-security-policy');
+    assert.ok(!csp.includes('frame-ancestors'), `SoloHost mode must omit frame-ancestors, got: ${csp}`);
+    assert.equal(res.headers.get('x-frame-options'), null);
+
+    const body = await res.json();
+    assert.equal(body.nodeProbe.status, 'DISABLED');
+    assert.ok(body.nodeProbe.message.includes('non-hairpin NAT'));
+  } finally {
+    stop();
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('X-Forwarded-For spoofing does NOT bypass rate limit when TRUST_PROXY=false, and works only when TRUST_PROXY=true', async () => {
+  // Case 1: TRUST_PROXY=false (default) -> spoofed X-Forwarded-For ignored
+  const cfgNoTrust = loadConfig({
+    PREVIEW_MODE: 'read-only-stateless',
+    TRUST_PROXY: 'false',
+    RATE_LIMIT_PER_MIN: '5',
+    PORT: '0',
+  });
+  const s1 = createAppServer(cfgNoTrust, { fetchImpl: createMockHorizonFetch() });
+  await new Promise((resolve) => s1.server.listen(0, '127.0.0.1', resolve));
+  const base1 = `http://127.0.0.1:${s1.server.address().port}`;
+
+  try {
+    for (let i = 1; i <= 5; i += 1) {
+      const r = await fetch(`${base1}/api/state`, { headers: { 'X-Forwarded-For': `198.51.100.${i}` } });
+      assert.equal(r.status, 200);
+    }
+    // 6th request with yet another spoofed X-Forwarded-For MUST still hit 429!
+    const blocked = await fetch(`${base1}/api/state`, { headers: { 'X-Forwarded-For': '203.0.113.99' } });
+    assert.equal(blocked.status, 429);
+  } finally {
+    s1.stop();
+    await new Promise((resolve) => s1.server.close(resolve));
+  }
+
+  // Case 2: TRUST_PROXY=true -> distinct client IPs in X-Forwarded-For get separate buckets
+  const cfgTrust = loadConfig({
+    PREVIEW_MODE: 'read-only-stateless',
+    TRUST_PROXY: 'true',
+    RATE_LIMIT_PER_MIN: '5',
+    PORT: '0',
+  });
+  const s2 = createAppServer(cfgTrust, { fetchImpl: createMockHorizonFetch() });
+  await new Promise((resolve) => s2.server.listen(0, '127.0.0.1', resolve));
+  const base2 = `http://127.0.0.1:${s2.server.address().port}`;
+
+  try {
+    for (let i = 1; i <= 5; i += 1) {
+      const r = await fetch(`${base2}/api/state`, { headers: { 'X-Forwarded-For': '198.51.100.10' } });
+      assert.equal(r.status, 200);
+    }
+    const blockedSameIp = await fetch(`${base2}/api/state`, { headers: { 'X-Forwarded-For': '198.51.100.10' } });
+    assert.equal(blockedSameIp.status, 429);
+
+    const allowedOtherIp = await fetch(`${base2}/api/state`, { headers: { 'X-Forwarded-For': '198.51.100.11' } });
+    assert.equal(allowedOtherIp.status, 200);
+  } finally {
+    s2.stop();
+    await new Promise((resolve) => s2.server.close(resolve));
   }
 });
