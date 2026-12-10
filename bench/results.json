@@ -1,0 +1,150 @@
+{
+  "benchmarkVersion": "1.0.0",
+  "measuredAt": "2026-12-10T16:55:08.144Z",
+  "nodeVersion": "v22.23.5",
+  "platform": "darwin-arm64",
+  "poll_interval_sec": 10,
+  "solohostValidation": {
+    "builtInContractLinter": {
+      "ok": true,
+      "forbiddenItemCount": 0,
+      "violations": []
+    },
+    "officialValidator": {
+      "available": true,
+      "validateResult": "Result: OK",
+      "previewEnvResult": "OK (0 errors)"
+    }
+  },
+  "liveHorizonProbe": {
+    "sourceMode": "LIVE_MAINNET",
+    "horizonUrl": "https://api.mainnet.minepi.com",
+    "samplePublicKey": "GBKIF7SEHC5H2GQ4I3HMAN3L4X3WJA6ONPTSM3LXFQWDWWQTCFKNCGNG",
+    "probes": 10,
+    "failures": 0,
+    "p50LatencyMs": 151,
+    "p95LatencyMs": 527,
+    "minLatencyMs": 144,
+    "maxLatencyMs": 527,
+    "rateLimitHeader": 101,
+    "latestLedger": 30197679,
+    "availableBalancePi": 1141.545026,
+    "claimableBalancesParsed": 14,
+    "predicateStates": {
+      "LOCKED": 12,
+      "CLAIMABLE_NOW": 2,
+      "EXPIRED": 0,
+      "UNCLAIMABLE": 0,
+      "UNKNOWN": 0
+    },
+    "recentPaymentsParsed": 20
+  },
+  "faultReplay": {
+    "sourceMode": "SIMULATED_REPLAY",
+    "runs": 20,
+    "scenariosPerRun": 6,
+    "scenarioPassRatePct": 100,
+    "sealLatencyP50Ms": 0.014,
+    "sealLatencyP95Ms": 0.035,
+    "falseAlertsUnderHorizon429": 0,
+    "zeroByteSecretRejectionOk": true,
+    "oneByteTamperDetection": {
+      "targetSeq": 3,
+      "beforeOk": true,
+      "afterOk": false,
+      "detectedMessage": "CHAIN TAMPERED @ seq #3",
+      "passed": true
+    },
+    "scenarioSummary": [
+      {
+        "id": 1,
+        "name": "Normal Account Snapshot",
+        "passed": true
+      },
+      {
+        "id": 2,
+        "name": "Lockup Warning (T-18h)",
+        "passed": true
+      },
+      {
+        "id": 3,
+        "name": "Sweeper Outflow (>=85% non-allowlisted)",
+        "passed": true
+      },
+      {
+        "id": 4,
+        "name": "Node :31400 DOWN -> RECOVERED (Downtime Receipt)",
+        "passed": true
+      },
+      {
+        "id": 5,
+        "name": "Horizon 429 -> DEGRADED(Horizon) -> Auto-Recovery",
+        "passed": true
+      },
+      {
+        "id": 6,
+        "name": "1-Byte SQLite Payload Tamper Detection",
+        "passed": true
+      }
+    ]
+  },
+  "real7dPaymentReplay": {
+    "sourceMode": "LIVE_MAINNET",
+    "fetchedAt": "2026-12-10T16:55:10.847Z",
+    "windowDays": 7,
+    "sweeperThresholdPct": 85,
+    "accountsSampled": 4,
+    "totalOutgoingPayments7d": 139,
+    "naiveBaselineAlerts": 139,
+    "naiveBaselineAlertRatePct": 100,
+    "lockguardSweeperAlerts": 0,
+    "lockguardAlertRatePct": 0,
+    "alertNoiseReductionPct": 100,
+    "note": "Real point-in-time Mainnet public sample without ground-truth compromise labels; measures alert rate reduction against naive every-outgoing-payment baseline.",
+    "accounts": [
+      {
+        "publicKeyShort": "GBKIF7...CGNG",
+        "availableBalancePi": 1141.545,
+        "outgoingPayments7d": 0,
+        "maxOutflowRatioPct": 0,
+        "lockguardAlert": false
+      },
+      {
+        "publicKeyShort": "GCK763...MUME",
+        "availableBalancePi": 4180.3633,
+        "outgoingPayments7d": 50,
+        "maxOutflowRatioPct": 5.64,
+        "lockguardAlert": false
+      },
+      {
+        "publicKeyShort": "GC3DIW...BW3Y",
+        "availableBalancePi": 315526.1525,
+        "outgoingPayments7d": 39,
+        "maxOutflowRatioPct": 0.65,
+        "lockguardAlert": false
+      },
+      {
+        "publicKeyShort": "GCKU22...GG4Z",
+        "availableBalancePi": 1745.0381,
+        "outgoingPayments7d": 50,
+        "maxOutflowRatioPct": 0,
+        "lockguardAlert": false
+      }
+    ]
+  },
+  "scaleAndResources": {
+    "receiptsCount": 10000,
+    "insert10kBatchMs": 213.24,
+    "verifyChain10kMs": 22.18,
+    "verifyChain10kOk": true,
+    "tamperSeq5000Detected": true,
+    "tamperSeq5000Message": "CHAIN TAMPERED @ seq #5000",
+    "sqlite10kDbSizeKb": 7216,
+    "idleNodeRssMb": 58.78,
+    "docker": {
+      "docker_daemon": "available",
+      "imageTag": "ghcr.io/crypto-mma/lockguard-desk:v1.0.0",
+      "imageSize": "164MB"
+    }
+  }
+}

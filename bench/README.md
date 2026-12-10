@@ -1,0 +1,5 @@
+# LockGuard Desk Benchmark Suite
+
+`make bench` compares LockGuard Desk against three named baselines (Pi BlockExplorer plus Pi Desktop manual checks, generic TCP uptime monitors such as UptimeRobot, and the official SoloHost Grafana example app) across SoloHost contract validation, live Pi Mainnet Horizon probing, deterministic fault replay, real 7-day Mainnet payment replay false-positive filtering, and 10,000-receipt hash-chain verification.
+Measurements run locally on Node.js 22 against `https://api.mainnet.minepi.com` using a configured `POLL_INTERVAL_SEC=10` floor (within Horizon's `x-ratelimit-limit: 101` header), and every result is written verbatim to `bench/results.json`.
+Limitations: live Horizon latency depends on network geography and upstream load, real 7-day Mainnet payment replay reflects a point-in-time public sample without ground-truth compromise labels (manual inspection of >=85% drain patterns), and non-hairpin NAT environments require disabling local public-IP self-probing.

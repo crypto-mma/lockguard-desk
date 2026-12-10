@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="LockGuard Desk Logo">
+  <rect width="1024" height="1024" rx="192" fill="#0F766E"/>
+  <rect x="44" y="44" width="936" height="936" rx="160" fill="none" stroke="#80D5CB" stroke-width="12" opacity="0.35"/>
+  <!-- Outer Institutional Shield -->
+  <path d="M512 164 L792 272 V506 C792 696 672 824 512 886 C352 824 232 696 232 506 V272 L512 164 Z" fill="#00201D" stroke="#80D5CB" stroke-width="24" stroke-linejoin="round"/>
+  <!-- Inner Shield Facet -->
+  <path d="M512 228 L732 314 V498 C732 652 638 756 512 810 C386 756 292 652 292 498 V314 L512 228 Z" fill="#005C55"/>
+  <!-- Geometric Padlock + Verified Check -->
+  <path d="M432 478 V414 C432 370 468 334 512 334 C556 334 592 370 592 414 V478" fill="none" stroke="#F4F6F8" stroke-width="34" stroke-linecap="round"/>
+  <rect x="380" y="472" width="264" height="200" rx="28" fill="#F4F6F8"/>
+  <path d="M454 572 L494 612 L578 528" fill="none" stroke="#0F766E" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Subtle Hash-Chain Nodes -->
+  <circle cx="512" cy="744" r="14" fill="#80D5CB"/>
+  <circle cx="448" cy="726" r="10" fill="#80D5CB" opacity="0.75"/>
+  <circle cx="576" cy="726" r="10" fill="#80D5CB" opacity="0.75"/>
+  <line x1="458" y1="729" x2="498" y2="741" stroke="#80D5CB" stroke-width="6" opacity="0.75"/>
+  <line x1="526" y1="741" x2="566" y2="729" stroke="#80D5CB" stroke-width="6" opacity="0.75"/>
+</svg>
