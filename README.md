@@ -2,7 +2,18 @@
 
 **Zero-secret Pi Mainnet lockup countdown, sweeper outflow guard, Node `:31400` reachability monitor, and tamper-evident SHA-256 receipt watchtower built for Pi Desktop SoloHost and stateless read-only web preview.**
 
+### Live Read-Only HTTPS Preview: [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com)
+
+No install, no login, no passphrase. Each visitor gets a stateless, isolated in-memory session (`0 bytes` written to disk). The free Render instance may take 15 to 30 seconds to wake up on the first request.
+
 ![LockGuard Desk Logo](assets/logo-1024.png)
+
+## First 60 Seconds Verification Flow (Zero Install)
+
+1. Open [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com) (zero login, zero passphrase, stateless per-visitor isolated session).
+2. Click **Sample Mainnet Watch** to query live `api.mainnet.minepi.com` Horizon data, the claimable balance lockup countdown, and chained SHA-256 `LIVE MAINNET` receipts with Pi BlockExplorer links.
+3. Paste a test 24-word phrase or `S...` key into either input field (Public Key or Node Host) and watch the DevTools Network tab: the browser wipes it locally with `BLOCKED LOCALLY: 0 bytes sent` and 0 HTTP requests.
+4. Click **Run Fault Replay** and then **Test 1-Byte Tamper** to inspect `SIMULATED REPLAY` isolation, the sweeper `>=85%` outflow alert, Node `:31400` downtime recovery, Horizon 429 `DEGRADED`, and `CHAIN TAMPERED @ seq #7`.
 
 ## Quick Start (Under 1 Minute)
 
