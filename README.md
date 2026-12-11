@@ -4,13 +4,17 @@
 
 ### Live Read-Only HTTPS Preview: [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com)
 
-No install, no login, no passphrase. Each visitor gets a stateless, isolated in-memory session (`0 bytes` written to disk). The free Render instance may take 15 to 30 seconds to wake up on the first request.
+No install, no login, no passphrase. Each visitor gets a stateless, isolated in-memory session (`0 bytes` written to disk). The free Render instance is kept warm automatically by [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml) (14-minute `/healthz` ping; cold start only applies if a GitHub scheduled runner is delayed).
 
 ### Official Demo Video: [https://youtu.be/RbDsiqZnygA](https://youtu.be/RbDsiqZnygA)
 
 2:45 1080p demo with English narration, calm BGM, and captions.
 
 ![LockGuard Desk Logo](assets/logo-1024.png)
+
+## Why I Built This
+
+Running a Pi Node and watching Mainnet lockup expirations usually meant refreshing Pi BlockExplorer by hand, worrying about silent `:31400` port outages, and hoping no sweeper script drained an unlocked balance before I noticed. Most wallet monitoring scripts either demand secrets or rely on opaque hosted dashboards that ask users to trust a third-party server. As a solo builder (`crypto-mma`), I built LockGuard Desk so any Pioneer can watch public `G...` addresses and Node `:31400` uptime locally inside Pi Desktop SoloHost with zero npm dependencies, zero passphrases ever leaving the browser, and a verifiable SHA-256 SQLite audit chain.
 
 ## First 60 Seconds Verification Flow (Zero Install)
 
@@ -108,11 +112,15 @@ flowchart LR
 - **Per-Visitor Preview Isolation, Hardened Rate Limit & Dual-Mode CSP ([`src/server.js`](src/server.js#L36-L60), [`src/server.js`](src/server.js#L124-L141), [`src/server.js`](src/server.js#L169-L240)):**
   - In `PREVIEW_MODE=read-only-stateless`, each visitor receives an isolated in-memory `LockGuardEngine` keyed by an opaque `HttpOnly; SameSite=Lax` cookie (`lg_preview_sid`) inside a bounded LRU + 30-minute TTL store (`0 bytes` to disk, zero cross-visitor state leakage), strict `frame-ancestors 'self'` CSP, and `TRUST_PROXY=false` default (ignores spoofed `X-Forwarded-For`).
   - In `PREVIEW_MODE=solohost`, uses the single persistent SQLite volume (`/data/lockguard.db`) and omits restrictive `frame-ancestors` / `X-Frame-Options` headers so Pi Desktop Electron embeds cleanly.
-- **Tamper-Evident SHA-256 Receipt Ledger ([`src/core/ledger.js`](src/core/ledger.js#L1-L404), [`src/cli/verify-chain.js`](src/cli/verify-chain.js#L1-L31)):**
+- **Tamper-Evident SHA-256 Receipt Ledger ([`src/core/ledger.js`](src/core/ledger.js#L1-L411), [`src/cli/verify-chain.js`](src/cli/verify-chain.js#L1-L31)):**
   - Chains every receipt with `curr_hash = SHA-256(prev_hash || canonical_payload_json)` on Node 22 built-in `node:sqlite`, enforcing `MAX_RECEIPTS` rotation while keeping chain continuity intact.
   - Exposes `npm run verify-chain`, `GET /api/ledger/verify`, `GET /api/ledger/export?format=csv|json`, and isolated `POST /api/replay/tamper`.
-- **Official SoloHost Package Contract ([`solohost/docker-compose.yml`](solohost/docker-compose.yml#L1-L31), [`solohost/config_options.yml`](solohost/config_options.yml#L1-L99)):**
+- **Webhook Alert Payload Preview API ([`src/core/webhook.js`](src/core/webhook.js#L1-L239), [`src/server.js`](src/server.js#L416-L426)):**
+  - Exposes `GET /api/webhook/preview` and `POST /api/webhook/preview` (`?source=live|replay&seq=N` or JSON body `{ "source": "live" | "replay", "seq": 1 }`) to inspect ready-to-send Discord embed and Telegram HTML alert payloads for any session receipt without ever exposing `WEBHOOK_URL` or secret material.
+  - Every preview payload includes the explicit mode badge (`LIVE MAINNET` or `SIMULATED REPLAY`), receipt `seq`, `eventType`, `severity`, `summary`, `createdAt`, full SHA-256 `currHash` and `prevHash`, direct Pi BlockExplorer link (when present), and the zero-secret notice (`Zero-Secret: 0 bytes of seed/passphrase/secret material`).
+- **Official SoloHost Package Contract & Preview Keepalive ([`solohost/docker-compose.yml`](solohost/docker-compose.yml#L1-L31), [`solohost/config_options.yml`](solohost/config_options.yml#L1-L99), [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)):**
   - Single primary UI service labeled `pi.ui.primary: "true"`, single loopback port `"127.0.0.1:${PORT:-18420}:8080"`, pinned image `ghcr.io/crypto-mma/lockguard-desk:v1.0.0`, Docker named volume `lockguard_data:/data`, explicit `healthcheck`, `preserve_if_blank: true` on `WEBHOOK_URL`, and zero forbidden validator keys.
+  - Includes a zero-secret GitHub Actions keepalive workflow ([`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)) polling `/healthz` every 14 minutes (`*/14 * * * *`) to prevent Render free-tier cold starts.
 
 ---
 
@@ -122,7 +130,7 @@ flowchart LR
 | --- | --- |
 | Alignment with the Mainnet Listing Guidelines *(SoloHost apps must meet the same standards of quality, functionality, and utility as Pi apps, but are subject to different listing requirements on SoloHost.)* | Official `validate_api.py solohost` returns `Result: OK` and `--preview-env` passes with 0 errors ([`solohost/docker-compose.yml`](solohost/docker-compose.yml), [`solohost/config_options.yml`](solohost/config_options.yml)). No `pi` prefix, zero Pi purple/gold colors, 1024x1024 logo ([`assets/logo-1024.png`](assets/logo-1024.png)), 3 desktop screenshots, [`LICENSE`](LICENSE), [`PRIVACY.md`](PRIVACY.md) + `/privacy`, [`TERMS.md`](TERMS.md) + `/terms`. |
 | Pi utility and alignment with overall community and ecosystem needs | Directly addresses Pi Node `:31400` uptime monitoring and Mainnet lockup-expiry / sweeper-outflow vigilance without ever touching user passphrases (`G...` Base32 + CRC16-XMODEM validation, recursive `claimable_balances` parser, chronological 60-minute sliding-window `ALLOWED_RECIPIENTS` 85% outflow guard). |
-| Technical completeness and innovation | Single zero-dependency Node 22 engine running both SoloHost local daemon and per-visitor isolated stateless preview; client + server 0-byte secret guard on all inputs; full 128-bit IPv6/IPv4 SSRF defense and non-spoofable per-IP rate limiting; strict `LIVE MAINNET` vs `SIMULATED REPLAY` ledger isolation; multi-arch `linux/amd64` + `linux/arm64` Docker build; reproducible `make bench` harness ([`bench/bench.mjs`](bench/bench.mjs)) and 27 passing automated tests ([`test/`](test/)). |
+| Technical completeness and innovation | Single zero-dependency Node 22 engine running both SoloHost local daemon and per-visitor isolated stateless preview; client + server 0-byte secret guard on all inputs; full 128-bit IPv6/IPv4 SSRF defense and non-spoofable per-IP rate limiting; strict `LIVE MAINNET` vs `SIMULATED REPLAY` ledger isolation; Discord/Telegram `/api/webhook/preview` API; multi-arch `linux/amd64` + `linux/arm64` Docker build; reproducible `make bench` and `make census` harnesses ([`bench/bench.mjs`](bench/bench.mjs), [`scripts/census-mainnet.mjs`](scripts/census-mainnet.mjs)) and 32 passing automated tests ([`test/`](test/)). |
 | UI/UX, accessibility, and ease of navigation | First 60-second flow built faithfully from Google Stitch institutional design tokens ([`public/styles.css`](public/styles.css), [`public/index.html`](public/index.html)): top Zero-Secret banner, 1-click **Sample Mainnet Watch**, 3 equal telemetry cards with explicit text status labels (`READY (SSRF GUARDED)`, `PROTECTED`, `WARN`, `ALERT`) and WCAG AA colors, keyboard navigation, and 1-click CSV/JSON receipt export. |
 | Long-term utility on the Pi Mainnet blockchain | Continuous 24/7 watchtower for multiple `WATCH_PUBLIC_KEYS` with rate-limit-safe polling (`POLL_INTERVAL_SEC >= 10`), bounded SQLite receipt rotation (`MAX_RECEIPTS`), and SoloHost Docker named volume persistence suited for ongoing local Pi Desktop operation. |
 | Uniqueness and distinctive use cases | Combines Pi Mainnet `claimable_balances` lockup tracking, sliding-window rapid sweeper outflow heuristics, Pi Node `:31400` downtime-duration receipts, browser-level 0-byte seed blocking, and a verifiable SHA-256 SQLite audit chain in one lightweight 164 MB self-hosted container. |
@@ -142,13 +150,28 @@ Full reproducible JSON output is recorded in [`bench/results.json`](bench/result
 | 10,000-Receipt SHA-256 `verify-chain` | `106.31 ms` full verification; `1`-byte tamper at `seq #5000` caught (`CHAIN TAMPERED @ seq #5000`); DB size `7.05 MB` | Unchained logs / manual CSV inspection |
 | Runtime Footprint (`node:22-alpine`, zero npm runtime deps) | Idle RSS `46.92 MB`; Docker image `164 MB` (`ghcr.io/crypto-mma/lockguard-desk:v1.0.0`, `linux/amd64` & `linux/arm64` verified) | SoloHost Grafana example (~450 MB+ image, ~100-150 MB idle RSS) |
 
-Run tests, CLI verification, hygiene checks, and benchmarks locally:
+Run tests, CLI verification, hygiene checks, census, and benchmarks locally:
 ```bash
 npm test
 npm run verify-chain
 make lint-hygiene
+make census
 SOLOHOST_VALIDATOR_PATH=skills/solohost-package/scripts/validate_api.py make bench
 ```
+
+---
+
+## Live Pi Mainnet Census (`make census`)
+
+Full breakdown, methodology, and honest limitations are documented in [`docs/MAINNET_CENSUS.md`](docs/MAINNET_CENSUS.md) with raw JSON in [`bench/mainnet-census.json`](bench/mainnet-census.json) (measured `2026-12-11T08:17:07.516Z` at ledger `30208770`, `142` paced Horizon requests, `0` HTTP 429 retries):
+
+| Census Dimension (`n = 45` Active Public Keys) | Measured Result |
+| --- | --- |
+| Claimable Balances Inspected (`40` accounts) | `83` total, **`100%` parse completeness** (`0` `UNKNOWN`) |
+| Lockup Predicate States & Structures | `81` `LOCKED`, `2` `CLAIMABLE_NOW`; `82` `not.abs_before` (`98.80%`), `1` `unconditional` (`1.20%`) |
+| `LOCKED` Unlock Time Horizons | `<=24h: 1`, `1-7d: 2`, `7-30d: 21`, `30-365d: 38`, `>365d: 19` |
+| 7-Day Outgoing Payments (`24` active senders) | `618` outgoing payments (`618` naive alerts vs `20` LockGuard 60m `>=85%` alerts) |
+| Measured Alert Noise Reduction (empty allowlist) | **`96.76%`** (`618 -> 20`; peak 60m outflow ratio `p50 = 89.62%`, `max = 89.89%`) |
 
 ---
 
