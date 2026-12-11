@@ -10,7 +10,12 @@ import { ReceiptLedger } from './ledger.js';
 import { parseHostPort, probeNodeTcp } from './probe.js';
 import { runFaultReplay } from './replay.js';
 import { computeEventHash, evaluateLockupRules, evaluateSweeperRule, NodeHealthTracker } from './rules.js';
-import { dispatchWebhook } from './webhook.js';
+import {
+  buildDiscordEmbedPayload,
+  buildSamplePreviewReceipt,
+  buildTelegramHtmlPayload,
+  dispatchWebhook,
+} from './webhook.js';
 
 export class LockGuardEngine {
   constructor(config, deps = {}) {
@@ -288,6 +293,86 @@ export class LockGuardEngine {
 
   exportLedger(format = 'json', mode = this.state.activeMode) {
     return this.getLedgerForMode(mode).exportData(format);
+  }
+
+  /**
+   * Builds Discord embed and Telegram HTML alert payload previews from an actual
+   * receipt in the caller's live or replay ledger. When the selected ledger has no
+   * receipts yet, returns a clearly tagged SIMULATED_REPLAY sample alert receipt
+   * without mutating either ledger. Never exposes WEBHOOK_URL or secrets.
+   */
+  getWebhookPreview({ source = null, seq = null } = {}) {
+    const normSource = source ? String(source).trim().toLowerCase() : null;
+    if (normSource && !['live', 'live_mainnet', 'replay', 'simulated_replay'].includes(normSource)) {
+      const err = new Error('Invalid source parameter. Use "live" or "replay".');
+      err.status = 400;
+      err.code = 'INVALID_SOURCE';
+      throw err;
+    }
+
+    let targetLedger;
+    if (normSource === 'live' || normSource === 'live_mainnet') {
+      targetLedger = this.liveLedger;
+    } else if (normSource === 'replay' || normSource === 'simulated_replay') {
+      targetLedger = this.replayLedger;
+    } else {
+      const activeLedger = this.getLedgerForMode(this.state.activeMode);
+      if (activeLedger.count() > 0) {
+        targetLedger = activeLedger;
+      } else {
+        targetLedger = activeLedger === this.liveLedger ? this.replayLedger : this.liveLedger;
+      }
+    }
+
+    let receipt = null;
+    let isSampleFallback = false;
+
+    if (seq !== null && seq !== undefined && seq !== '') {
+      const seqNum = Number(seq);
+      if (!Number.isInteger(seqNum) || seqNum < 1) {
+        const err = new Error('Invalid seq parameter. Must be a positive integer.');
+        err.status = 400;
+        err.code = 'INVALID_SEQ';
+        throw err;
+      }
+      receipt = targetLedger.getBySeq(seqNum);
+      if (!receipt) {
+        const err = new Error(`Receipt seq #${seqNum} not found in selected ledger.`);
+        err.status = 404;
+        err.code = 'RECEIPT_NOT_FOUND';
+        throw err;
+      }
+    } else {
+      const latest = targetLedger.list({ limit: 1, order: 'desc' });
+      if (latest.length > 0) {
+        receipt = latest[0];
+      } else {
+        isSampleFallback = true;
+        receipt = buildSamplePreviewReceipt({
+          publicKey: this.state.currentPublicKey || this.config.samplePublicKey,
+          explorerBase: this.config.explorerBase,
+        });
+      }
+    }
+
+    return {
+      sourceMode: receipt.sourceMode,
+      isSampleFallback,
+      receipt: {
+        seq: receipt.seq,
+        eventType: receipt.eventType,
+        severity: receipt.severity,
+        summary: receipt.summary,
+        explorerUrl: receipt.explorerUrl || null,
+        currHash: receipt.currHash,
+        prevHash: receipt.prevHash,
+        createdAt: receipt.createdAt,
+      },
+      payloads: {
+        discord: buildDiscordEmbedPayload(receipt),
+        telegram: buildTelegramHtmlPayload(receipt),
+      },
+    };
   }
 
   getDashboardState() {

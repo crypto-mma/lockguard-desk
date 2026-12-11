@@ -413,6 +413,18 @@ export function createAppServer(customConfig = null, deps = {}) {
           });
         }
 
+        if ((method === 'GET' || method === 'POST') && pathname === '/api/webhook/preview') {
+          const body = method === 'POST' ? await readJsonBody(req) : {};
+          const source = method === 'POST'
+            ? (body.source ?? parsedUrl.searchParams.get('source') ?? null)
+            : (parsedUrl.searchParams.get('source') ?? null);
+          const seqRaw = method === 'POST'
+            ? (body.seq !== undefined ? body.seq : parsedUrl.searchParams.get('seq'))
+            : parsedUrl.searchParams.get('seq');
+          const preview = engine.getWebhookPreview({ source, seq: seqRaw });
+          return sendJson(res, 200, { ok: true, ...preview }, isPreview);
+        }
+
         return sendJson(res, 404, { ok: false, code: 'NOT_FOUND', message: 'API route not found.' }, isPreview);
       } catch (err) {
         const status = err?.status || (err?.degraded ? 503 : 500);

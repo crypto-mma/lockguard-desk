@@ -232,6 +232,13 @@ export class ReceiptLedger {
     return Number(this.stmtCount.get().cnt);
   }
 
+  getBySeq(seq) {
+    const n = Number(seq);
+    if (!Number.isInteger(n) || n < 1) return null;
+    const row = this.db.prepare('SELECT * FROM receipts WHERE seq = ? LIMIT 1').get(n);
+    return row ? this._formatRow(row) : null;
+  }
+
   /**
    * Verifies the entire SHA-256 hash chain from anchor_prev_hash to tip.
    * Detects any 1-byte modification in payload_json, prev_hash, or curr_hash.
