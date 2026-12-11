@@ -237,8 +237,11 @@ export function evaluateSweeperRule(snapshot, options = {}) {
         windowStart: best.windowStart,
         windowEnd: best.windowEnd,
         outflowTotalPi: best.outflowTotalPi,
+        preBalancePi: best.preBalancePi,
         ratioPct: best.ratioPct,
         paymentIds: best.paymentIds,
+        txCount: best.txCount,
+        recipients: best.recipients,
       }
     : null;
 

@@ -99,6 +99,10 @@ test('evaluateSweeperRule does not false-alert on small spread-out outgoing paym
   assert.equal(res.status, 'PROTECTED');
   assert.equal(res.anomalyCount, 0);
   assert.ok(res.maxOutflowRatioPct < 5);
+  assert.ok(res.peakWindow);
+  assert.ok(res.peakWindow.preBalancePi > 1000);
+  assert.equal(res.peakWindow.txCount, 1);
+  assert.deepEqual(res.peakWindow.recipients, [dest]);
 });
 
 test('NodeHealthTracker emits NODE_DOWN once and NODE_RECOVERED with downtimeDurationSec on recovery', () => {

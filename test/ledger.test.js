@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GENESIS_HASH, ReceiptLedger } from '../src/core/ledger.js';
+import { computeReceiptHash, GENESIS_HASH, ReceiptLedger } from '../src/core/ledger.js';
 
 test('ReceiptLedger chains SHA-256 hashes, deduplicates by eventHash, and catches 1-byte tamper', () => {
   const ledger = new ReceiptLedger({ dbPath: ':memory:', maxReceipts: 1000 });
@@ -47,6 +47,14 @@ test('ReceiptLedger chains SHA-256 hashes, deduplicates by eventHash, and catche
     const okBefore = ledger.verifyChain();
     assert.equal(okBefore.ok, true);
     assert.equal(okBefore.count, 3);
+
+    // Formatted rows include payloadJson so clients can verify SHA-256(prevHash + payloadJson) locally
+    const listed = ledger.list({ limit: 10, order: 'asc' });
+    assert.equal(listed.length, 3);
+    for (const item of listed) {
+      assert.equal(typeof item.payloadJson, 'string');
+      assert.equal(computeReceiptHash(item.prevHash, item.payloadJson), item.currHash);
+    }
 
     // Mutate 1 byte in seq #2
     ledger.tamperOneByte(2);

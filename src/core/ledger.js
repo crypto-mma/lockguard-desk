@@ -402,6 +402,7 @@ export class ReceiptLedger {
       publicKey: row.public_key,
       summary: row.summary,
       explorerUrl: row.explorer_url,
+      payloadJson: row.payload_json,
       metadata,
       prevHash: row.prev_hash,
       currHash: row.curr_hash,

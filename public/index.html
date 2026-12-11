@@ -12,7 +12,7 @@
   <div class="security-banner" role="region" aria-label="Zero-Secret Guarantee and Telemetry Mode">
     <div class="container security-banner-inner">
       <div class="security-banner-left">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#80d5cb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="lg-banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
           <rect x="9" y="10" width="6" height="5" rx="1"></rect>
           <path d="M10 10V8a2 2 0 1 1 4 0v2"></path>
@@ -40,22 +40,26 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="topbar-left">
-        <a href="#telemetry" class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              <path d="M9 12l2 2 4-4"></path>
-            </svg>
-          </span>
-          <span class="brand-title">LockGuard Desk</span>
-          <span id="runtime-mode-chip" class="runtime-chip">SoloHost Local</span>
-        </a>
+        <div class="brand">
+          <a href="#telemetry" class="lg-brand-row">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <path d="M9 12l2 2 4-4"></path>
+              </svg>
+            </span>
+            <span class="brand-title">LockGuard Desk</span>
+            <span id="runtime-mode-chip" class="runtime-chip">SoloHost Local</span>
+          </a>
+          <p class="lg-lede">Watch a wallet without keys. Get warned before a lockup unlocks or a sweeper drains it.</p>
+        </div>
         <nav aria-label="Primary Navigation" class="nav-links">
           <a href="#telemetry" class="active">Telemetry</a>
           <a href="#lockups">Lockups</a>
           <a href="#sweeper">Sweeper Guard</a>
-          <a href="#node">Node :31400</a>
+          <a href="#alert-preview">Alert Preview</a>
           <a href="#ledger">Receipt Ledger</a>
+          <a href="#node">Node :31400</a>
         </nav>
       </div>
       <div class="topbar-right">
@@ -81,7 +85,7 @@
     </div>
 
     <!-- Unified Watch Input Control Card -->
-    <section aria-label="Account Watch Controls" class="card">
+    <section aria-label="Account Watch Controls" class="card lg-controls-card">
       <form id="watch-form" class="controls-grid" autocomplete="off" novalidate>
         <div>
           <label class="field-label" for="public-key-input">Public Key (Watch-Only)</label>
@@ -95,7 +99,7 @@
             autocapitalize="characters"
             autocomplete="off"
           />
-          <p id="secret-guard-hint" class="field-hint hint-crimson">
+          <p id="secret-guard-hint" class="field-hint">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
               <line x1="12" y1="8" x2="12" y2="12"></line>
@@ -117,75 +121,107 @@
             autocomplete="off"
           />
           <p id="node-host-hint" class="field-hint">
-            Optional TCP :31400 probe target (SSRF-guarded in preview; optional disable for non-hairpin NAT)
+            Optional TCP :31400 probe target (SSRF-guarded in preview)
           </p>
         </div>
 
-        <div class="controls-actions">
-          <button id="watch-account-btn" type="submit" class="btn btn-primary">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-              <circle cx="12" cy="12" r="3"></circle>
-            </svg>
-            Watch Account
-          </button>
-          <button id="sample-watch-btn" type="button" class="btn btn-secondary">
-            Sample Mainnet Watch
-          </button>
-          <button id="fault-replay-btn" type="button" class="btn btn-warn">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <polyline points="1 4 1 10 7 10"></polyline>
-              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-            </svg>
-            Run Fault Replay
-          </button>
+        <div class="lg-actions-col">
+          <div class="controls-actions">
+            <button id="watch-account-btn" type="submit" class="btn btn-primary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <span>Watch Account</span>
+            </button>
+            <button id="sample-watch-btn" type="button" class="btn btn-secondary">
+              <span>Sample Mainnet Watch</span>
+            </button>
+            <button id="fault-replay-btn" type="button" class="btn btn-secondary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+              </svg>
+              <span>Run Fault Replay</span>
+            </button>
+          </div>
+          <p id="watch-wakeup-hint" class="lg-wakeup-hint" role="status" aria-live="polite" hidden></p>
         </div>
       </form>
     </section>
 
-    <!-- 3. Three Equal Telemetry Cards -->
+    <!-- 3. Telemetry Overview Cards (1.4fr 1.4fr 1fr on desktop) -->
     <section id="telemetry" aria-label="Live Telemetry Overview" class="telemetry-grid">
-      <!-- Card 1: Lockup Countdown -->
+      <!-- Card 1: Lockup Countdown + V1 Timeline Bar -->
       <article id="lockups" class="card telemetry-card">
         <div>
           <div class="card-head">
             <h2 class="card-title">Lockup Countdown</h2>
-            <span id="lockup-status-badge" class="badge badge-neutral">STATUS: IDLE</span>
+            <span id="lockup-status-badge" class="badge badge-neutral">Idle</span>
           </div>
           <div id="lockup-countdown-value" class="kpi-value mono">--:--:--</div>
           <p id="lockup-balance-summary" class="card-sub tabular-nums">
             Click Sample Mainnet Watch to load live Pi Mainnet balances
           </p>
-          <p id="lockup-predicate-meta" class="card-meta mono">
-            Horizon claimable_balances predicate parser ready
+          <figure id="lockup-timeline" class="lg-timeline" role="img" aria-labelledby="lockup-timeline-cap">
+            <div class="lg-timeline-zones" aria-hidden="true">
+              <span class="lg-zone lg-zone-h1">H-1</span>
+              <span class="lg-zone lg-zone-d1">D-1</span>
+              <span class="lg-zone lg-zone-d7">D-7</span>
+            </div>
+            <div id="lockup-timeline-track" class="lg-timeline-track">
+              <div class="lg-zone-seg lg-zone-seg-h1"></div>
+              <div class="lg-zone-seg lg-zone-seg-d1"></div>
+              <div class="lg-zone-seg lg-zone-seg-d7"></div>
+              <span class="lg-now-line" aria-hidden="true"></span>
+              <div id="lockup-timeline-markers" class="lg-timeline-markers"></div>
+            </div>
+            <div class="lg-timeline-axis" aria-hidden="true">
+              <span class="lg-tick-0">now</span>
+              <span class="lg-tick-18">1h</span>
+              <span class="lg-tick-50">24h</span>
+              <span class="lg-tick-100">7d</span>
+            </div>
+            <div id="lockup-timeline-foot" class="lg-timeline-foot"></div>
+            <figcaption id="lockup-timeline-cap" class="lg-sr-only">No unlocks in the next 7 days.</figcaption>
+          </figure>
+          <p id="lockup-predicate-meta" class="card-meta">
+            Horizon claimable balance predicate parser ready
           </p>
         </div>
         <div class="card-foot">
           <a id="explorer-account-link" class="card-link" href="https://blockexplorer.minepi.com/mainnet" target="_blank" rel="noopener noreferrer">
-            View on BlockExplorer -&gt;
+            Explorer
           </a>
-          <span id="lockup-source-badge" class="badge badge-ok">LIVE MAINNET</span>
+          <span id="lockup-source-badge" class="badge badge-ok">Live mainnet</span>
         </div>
       </article>
 
-      <!-- Card 2: Sweeper Outflow Guard -->
+      <!-- Card 2: Sweeper Outflow Guard + V2 60m Sliding-Window Chart -->
       <article id="sweeper" class="card telemetry-card">
         <div>
           <div class="card-head">
             <h2 class="card-title">Sweeper Outflow Guard</h2>
-            <span id="sweeper-status-badge" class="badge badge-ok">STATUS: PROTECTED</span>
+            <div class="lg-badge-group">
+              <span id="sweeper-anomaly-sub" class="lg-sub-meta"></span>
+              <span id="sweeper-status-badge" class="badge badge-ok">Protected</span>
+            </div>
           </div>
-          <div id="sweeper-anomaly-value" class="kpi-value tabular-nums">0 Anomalies</div>
-          <p id="sweeper-threshold-text" class="card-sub">
+          <div id="sweeper-anomaly-value" class="kpi-value mono">0.00%</div>
+          <p id="sweeper-threshold-text" class="card-sub lg-sr-only">
             Threshold: &gt;=85% outflow outside Allowed Recipients
           </p>
-          <p id="sweeper-ratio-meta" class="card-meta mono">
+          <figure id="sweeper-window-chart" class="lg-sweep" role="img" aria-label="No outgoing payments in watched history.">
+            <svg id="sweeper-chart-svg" viewBox="0 0 320 152" aria-hidden="true"></svg>
+            <figcaption id="sweeper-chart-cap" class="lg-sr-only">No outgoing payments in watched history.</figcaption>
+          </figure>
+          <p id="sweeper-ratio-meta" class="card-meta lg-sr-only">
             Max observed outflow ratio: 0.00%
           </p>
         </div>
         <div class="card-foot">
-          <span id="seed-blocks-stat" class="mono">Seed Blocks Logged: 0 (0 bytes sent)</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" aria-hidden="true">
+          <span id="seed-blocks-stat">Seed blocks logged: <span class="mono">0</span> (0 bytes sent)</span>
+          <svg class="lg-shield-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
           </svg>
         </div>
@@ -196,11 +232,11 @@
         <div>
           <div class="card-head">
             <h2 class="card-title">Node :31400 Health</h2>
-            <span id="node-status-badge" class="badge badge-neutral">STATUS: UNCONFIGURED</span>
+            <span id="node-status-badge" class="badge badge-neutral">Optional</span>
           </div>
-          <div id="node-latency-value" class="kpi-value mono">-- ms</div>
-          <p id="node-probe-meta" class="card-sub mono">
-            TCP :31400 probe idle
+          <div id="node-latency-value" class="kpi-value">Not set</div>
+          <p id="node-probe-meta" class="card-sub">
+            No host configured
           </p>
           <p id="node-probe-detail" class="card-meta">
             Enter a public Node host above or configure NODE_HOST in SoloHost.
@@ -212,18 +248,38 @@
       </article>
     </section>
 
-    <!-- 4. Tamper-Evident SHA-256 Receipt Ledger -->
+    <!-- 4. V3 Webhook Alert Preview + In-Browser WebCrypto Hash Verifier -->
+    <section id="alert-preview" class="card lg-alert-preview" aria-labelledby="alert-preview-title">
+      <header class="lg-ap-head">
+        <div>
+          <h2 id="alert-preview-title" class="lg-ap-title">What the alert looks like</h2>
+          <p id="alert-preview-notice" class="lg-ap-notice">Preview only. This demo server has no webhook configured.</p>
+        </div>
+        <div class="lg-ap-tabs" role="tablist" aria-label="Alert preview format">
+          <button id="ap-tab-discord" type="button" role="tab" aria-selected="true" aria-controls="ap-panel-message" data-target="discord" tabindex="0">Discord</button>
+          <button id="ap-tab-telegram" type="button" role="tab" aria-selected="false" aria-controls="ap-panel-message" data-target="telegram" tabindex="-1">Telegram</button>
+          <button id="ap-tab-json" type="button" role="tab" aria-selected="false" aria-controls="ap-panel-message" data-target="json" tabindex="-1">JSON</button>
+        </div>
+      </header>
+      <div id="alert-preview-body" class="lg-ap-body">
+        <div id="ap-panel-message" class="lg-ap-message" role="tabpanel" aria-labelledby="ap-tab-discord"></div>
+        <div id="ap-panel-receipt" class="lg-ap-receipt"></div>
+      </div>
+    </section>
+
+    <!-- 5. Tamper-Evident SHA-256 Receipt Ledger -->
     <section id="ledger" aria-label="Tamper-Evident SHA-256 Receipt Ledger" class="card ledger-card">
       <div class="ledger-header">
         <div class="ledger-title-group">
           <h2 class="ledger-title">Tamper-Evident SHA-256 Receipt Ledger</h2>
+          <span id="ledger-mode-label" class="lg-mode-label">Live mainnet</span>
           <span id="chain-status-badge" class="badge badge-ok">
             CHAIN VERIFIED: 0 RECEIPTS (GENESIS)
           </span>
         </div>
         <div class="ledger-actions">
           <button id="verify-chain-btn" type="button" class="btn btn-primary btn-sm">Verify Chain</button>
-          <button id="tamper-test-btn" type="button" class="btn btn-danger btn-sm">Test 1-Byte Tamper</button>
+          <button id="tamper-test-btn" type="button" class="btn btn-danger-outline btn-sm">Test 1-Byte Tamper</button>
           <button id="reset-replay-btn" type="button" class="btn btn-secondary btn-sm">Reset Replay</button>
           <button id="export-csv-btn" type="button" class="btn btn-secondary btn-sm">Export CSV</button>
           <button id="export-json-btn" type="button" class="btn btn-secondary btn-sm">Export JSON</button>
@@ -235,17 +291,19 @@
           <thead>
             <tr>
               <th>Seq</th>
-              <th>Source Mode</th>
               <th>Event Type</th>
               <th>Details &amp; Timestamp</th>
-              <th>Prev / Current SHA-256 Hash</th>
-              <th>Explorer Link</th>
+              <th>SHA-256 Hash</th>
+              <th>Explorer</th>
             </tr>
           </thead>
           <tbody id="ledger-tbody">
             <tr>
-              <td colspan="6" class="empty-state">
-                No receipts sealed yet. Click <strong>Sample Mainnet Watch</strong> for live Pi Mainnet data or <strong>Run Fault Replay</strong> for deterministic simulated scenarios.
+              <td colspan="5" class="empty-state">
+                <div class="lg-empty-cta">
+                  <span>Run Fault Replay to seal 4 demo receipts.</span>
+                  <button type="button" class="btn btn-secondary btn-sm lg-empty-replay-btn">Run Fault Replay</button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -260,7 +318,7 @@
     </section>
   </main>
 
-  <!-- 5. Footer -->
+  <!-- 6. Footer -->
   <footer class="footer">
     <div class="container footer-inner">
       <div>

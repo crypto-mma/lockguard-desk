@@ -390,6 +390,8 @@ export class LockGuardEngine {
         pollIntervalSec: this.config.pollIntervalSec,
         lockupWarnHours: this.config.lockupWarnHours,
         sweeperThresholdPct: this.config.sweeperThresholdPct,
+        sweeperWindowMinutes: this.config.sweeperWindowMinutes ?? 60,
+        webhookConfigured: Boolean(this.config.webhookUrl),
         nodeProbeEnabled: this.config.nodeProbeEnabled,
         samplePublicKey: this.config.samplePublicKey,
         explorerBase: this.config.explorerBase,

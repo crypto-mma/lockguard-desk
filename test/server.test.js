@@ -100,6 +100,8 @@ test('HTTP API in preview mode enforces strict CSP, IPv6 SSRF block, zero-secret
     const stateA0 = await initA.json();
     assert.equal(stateA0.nodeProbe.status, 'READY_SSRF_GUARDED');
     assert.equal(stateA0.receipts.length, 0);
+    assert.equal(stateA0.runtime.sweeperWindowMinutes, 60);
+    assert.equal(stateA0.runtime.webhookConfigured, false);
 
     // 4. Server-side defense-in-depth blocks S... secret key in /api/watch AND /api/probe
     const sKey = encodeStrKey(18 << 3, new Uint8Array(32).fill(9));
@@ -142,6 +144,8 @@ test('HTTP API in preview mode enforces strict CSP, IPv6 SSRF block, zero-secret
     const watchBodyA = await watchA.json();
     assert.equal(watchBodyA.mode, 'LIVE_MAINNET');
     assert.ok(watchBodyA.receipts.length >= 2);
+    assert.equal(typeof watchBodyA.receipts[0].payloadJson, 'string');
+    assert.ok(watchBodyA.receipts[0].payloadJson.includes('LIVE_MAINNET'));
 
     const replayA = await fetch(`${base}/api/replay/run`, {
       method: 'POST',
