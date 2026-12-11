@@ -12,7 +12,8 @@
     "dev": "node --watch src/server.js",
     "test": "node --test test/*.test.js",
     "verify-chain": "node src/cli/verify-chain.js",
-    "bench": "node bench/bench.mjs"
+    "bench": "node bench/bench.mjs",
+    "census": "node scripts/census-mainnet.mjs"
   },
   "license": "MIT"
 }

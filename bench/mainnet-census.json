@@ -1,0 +1,1056 @@
+{
+  "censusVersion": "1.0.0",
+  "sourceMode": "LIVE_MAINNET",
+  "measuredAt": "2026-12-11T08:17:07.516Z",
+  "elapsedSec": 140.58,
+  "nodeVersion": "v22.23.5",
+  "horizonUrl": "https://api.mainnet.minepi.com",
+  "latestLedger": 30208770,
+  "rateLimitHeader": 101,
+  "pacing": {
+    "delayMs": 850,
+    "totalHorizonRequests": 142,
+    "http429Retries": 0,
+    "http5xxRetries": 0,
+    "timeoutCount": 2
+  },
+  "sampling": {
+    "targetAccounts": 45,
+    "accountsSampled": 45,
+    "discoveredFromPayments": 187,
+    "discoveredFromClaimables": 140,
+    "skippedNotFound": 1,
+    "skippedErrors": 1
+  },
+  "claimableLockups": {
+    "accountsWithClaimables": 40,
+    "totalClaimableBalancesInspected": 83,
+    "parseCompletenessPct": 100,
+    "states": {
+      "LOCKED": 81,
+      "CLAIMABLE_NOW": 2,
+      "EXPIRED": 0,
+      "UNCLAIMABLE": 0,
+      "UNKNOWN": 0
+    },
+    "predicateKinds": {
+      "unconditional": 1,
+      "not.abs_before": 82
+    },
+    "unlockTimeHorizons": {
+      "<=24h": 1,
+      "1-7d": 2,
+      "7-30d": 21,
+      "30-365d": 38,
+      ">365d": 19
+    }
+  },
+  "sweeperAudit": {
+    "windowDays": 7,
+    "slidingWindowMinutes": 60,
+    "sweeperThresholdPct": 85,
+    "accountsWithOutgoing7d": 24,
+    "totalOutgoingPayments7d": 618,
+    "naiveBaselineAlerts": 618,
+    "naiveBaselineAlertRatePct": 100,
+    "lockguardSweeperAlerts": 20,
+    "lockguardAlertRatePct": 3.24,
+    "alertNoiseReductionPct": 96.76,
+    "maxOutflowRatioDistributionAllAccounts": {
+      "0%": 21,
+      "0-25%": 3,
+      "25-50%": 0,
+      "50-85%": 1,
+      ">=85%": 20
+    },
+    "maxOutflowRatioStatsOutgoingAccounts": {
+      "count": 24,
+      "minPct": 0.01,
+      "p50Pct": 89.62,
+      "p95Pct": 89.64,
+      "maxPct": 89.89
+    }
+  },
+  "methodologyNote": "Point-in-time public Pi Mainnet Horizon sample using only public G... keys without ground-truth compromise labels. Reports directly measured claimable balance predicate parse completeness and 60-minute sliding-window alert noise reduction versus a naive every-outgoing-payment baseline, without claiming unverified attack ground truth.",
+  "accounts": [
+    {
+      "accountShort": "GBKIF7...CGNG",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1141.5453,
+      "claimableTotalPi": 1980.9617,
+      "claimableBalancesCount": 14,
+      "predicateStates": {
+        "CLAIMABLE_NOW": 2,
+        "LOCKED": 12
+      },
+      "predicateKinds": {
+        "unconditional": 1,
+        "not.abs_before": 13
+      },
+      "unlockHorizons": {
+        "1-7d": 2,
+        ">365d": 2,
+        "7-30d": 6,
+        "30-365d": 2
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GCRN26...F76I",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 139.5382,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GDMHZP...F62W",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 6.092,
+      "claimableTotalPi": 2887.036,
+      "claimableBalancesCount": 3,
+      "predicateStates": {
+        "LOCKED": 3
+      },
+      "predicateKinds": {
+        "not.abs_before": 3
+      },
+      "unlockHorizons": {
+        "30-365d": 2,
+        "7-30d": 1
+      },
+      "paymentsFetched": 2,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GDMATF...QXVX",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 0,
+      "claimableBalancesCount": 0,
+      "predicateStates": {},
+      "predicateKinds": {},
+      "unlockHorizons": {},
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 25,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GDRHDJ...7JRV",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 2.5303,
+      "claimableTotalPi": 2918.1486,
+      "claimableBalancesCount": 4,
+      "predicateStates": {
+        "LOCKED": 4
+      },
+      "predicateKinds": {
+        "not.abs_before": 4
+      },
+      "unlockHorizons": {
+        ">365d": 1,
+        "30-365d": 2,
+        "7-30d": 1
+      },
+      "paymentsFetched": 6,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GA3FEK...STZM",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 26.7025,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 25,
+      "maxOutflowRatioPct": 89.64,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GANEA7...RU4N",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 12.5274,
+      "claimableTotalPi": 70,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        "7-30d": 1,
+        "30-365d": 1
+      },
+      "paymentsFetched": 25,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GD67W2...S4J4",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 429.8052,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GDLYS5...VBDY",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 0,
+      "claimableBalancesCount": 0,
+      "predicateStates": {},
+      "predicateKinds": {},
+      "unlockHorizons": {},
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.89,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GCKMYH...ATJ5",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 2.903,
+      "claimableTotalPi": 0.8223,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        ">365d": 2
+      },
+      "paymentsFetched": 5,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GD2YT5...4LNI",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 119.1488,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GAM473...EHY4",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 1445.5579,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GDCDHN...NK3U",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 128.5659,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        ">365d": 1,
+        "7-30d": 1
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GA4NT6...TYXL",
+      "discoverySource": "payments",
+      "availableBalancePi": 11604892.055,
+      "claimableTotalPi": 0,
+      "claimableBalancesCount": 0,
+      "predicateStates": {},
+      "predicateKinds": {},
+      "unlockHorizons": {},
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 31,
+      "maxOutflowRatioPct": 0.93,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 12
+    },
+    {
+      "accountShort": "GBVNSA...KE2A",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 164.6715,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        ">365d": 1,
+        "7-30d": 1
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GAKFGM...TN7U",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 163.0141,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GDRWJB...SHLQ",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 168.2019,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        ">365d": 1,
+        "7-30d": 1
+      },
+      "paymentsFetched": 2,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GBTKR5...IXBJ",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 37.074,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.64,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GA2QED...Y7B6",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 112.4688,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        ">365d": 1,
+        "7-30d": 1
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GBNULN...BW6C",
+      "discoverySource": "payments",
+      "availableBalancePi": 226.8122,
+      "claimableTotalPi": 638.1685,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 50,
+      "maxOutflowRatioPct": 0.01,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 50
+    },
+    {
+      "accountShort": "GAPNQD...PJE7",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 81.1745,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        "7-30d": 2
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GDK33W...BWFE",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 609.3914,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.64,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GBFX74...2D7T",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 10.8164,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        ">365d": 1
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GDKC2E...RJEO",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 1099.7681,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GB6ZAB...5CHI",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 46.8581,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        ">365d": 1
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GCZ4OH...R3JM",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 832.0438,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 25,
+      "maxOutflowRatioPct": 89.64,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GDASMK...SCCK",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 104.0915,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        ">365d": 1
+      },
+      "paymentsFetched": 2,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GDKCRW...3BSU",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 312.9169,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.64,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GAC4P2...SBGR",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 477.7517,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        ">365d": 1
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GBE3OW...2WGM",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 0,
+      "claimableBalancesCount": 0,
+      "predicateStates": {},
+      "predicateKinds": {},
+      "unlockHorizons": {},
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.64,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GASJWE...AX7T",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 22.9014,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        ">365d": 1,
+        "7-30d": 1
+      },
+      "paymentsFetched": 2,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GCYODF...6DGK",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 0,
+      "claimableBalancesCount": 0,
+      "predicateStates": {},
+      "predicateKinds": {},
+      "unlockHorizons": {},
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GAMM76...JTUE",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 384.6517,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        "7-30d": 1,
+        ">365d": 1
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GAXAXC...6D23",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 515.1756,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GA4QYX...TUZV",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 65.0609,
+      "claimableTotalPi": 343.8017,
+      "claimableBalancesCount": 6,
+      "predicateStates": {
+        "LOCKED": 6
+      },
+      "predicateKinds": {
+        "not.abs_before": 6
+      },
+      "unlockHorizons": {
+        "30-365d": 6
+      },
+      "paymentsFetched": 16,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GCVWKQ...SIYI",
+      "discoverySource": "payments",
+      "availableBalancePi": 189.0474,
+      "claimableTotalPi": 548.4391,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        ">365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 50,
+      "maxOutflowRatioPct": 0.01,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 50
+    },
+    {
+      "accountShort": "GBYWGS...G4IV",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 163.5338,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        ">365d": 1
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GAT5L7...EYNZ",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 842.2687,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GC3Z3E...BXUZ",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 3491.2074,
+      "claimableTotalPi": 52.7624,
+      "claimableBalancesCount": 3,
+      "predicateStates": {
+        "LOCKED": 3
+      },
+      "predicateKinds": {
+        "not.abs_before": 3
+      },
+      "unlockHorizons": {
+        ">365d": 1,
+        "7-30d": 2
+      },
+      "paymentsFetched": 7,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GAUZEX...P2N2",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 18.7558,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GCWUD3...KCIG",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 694.3137,
+      "claimableTotalPi": 9783.9998,
+      "claimableBalancesCount": 9,
+      "predicateStates": {
+        "LOCKED": 9
+      },
+      "predicateKinds": {
+        "not.abs_before": 9
+      },
+      "unlockHorizons": {
+        "30-365d": 7,
+        "7-30d": 1,
+        "<=24h": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 3,
+      "maxOutflowRatioPct": 68.02,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 1
+    },
+    {
+      "accountShort": "GCBECI...WMTA",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 206.681,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 24,
+      "maxOutflowRatioPct": 89.64,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GCRI6E...4P3G",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 751.1456,
+      "claimableTotalPi": 249.8652,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 5,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    },
+    {
+      "accountShort": "GAV57T...YTLI",
+      "discoverySource": "payments",
+      "availableBalancePi": 1.08,
+      "claimableTotalPi": 364.6879,
+      "claimableBalancesCount": 1,
+      "predicateStates": {
+        "LOCKED": 1
+      },
+      "predicateKinds": {
+        "not.abs_before": 1
+      },
+      "unlockHorizons": {
+        "30-365d": 1
+      },
+      "paymentsFetched": 50,
+      "outgoingPayments7d": 25,
+      "maxOutflowRatioPct": 89.62,
+      "lockguardAlert": true,
+      "anomalyCount": 1,
+      "peakWindowTxCount": 5
+    },
+    {
+      "accountShort": "GC6Z4M...EXNA",
+      "discoverySource": "claimable_balances",
+      "availableBalancePi": 1,
+      "claimableTotalPi": 245.1298,
+      "claimableBalancesCount": 2,
+      "predicateStates": {
+        "LOCKED": 2
+      },
+      "predicateKinds": {
+        "not.abs_before": 2
+      },
+      "unlockHorizons": {
+        "7-30d": 1,
+        ">365d": 1
+      },
+      "paymentsFetched": 1,
+      "outgoingPayments7d": 0,
+      "maxOutflowRatioPct": 0,
+      "lockguardAlert": false,
+      "anomalyCount": 0,
+      "peakWindowTxCount": 0
+    }
+  ]
+}

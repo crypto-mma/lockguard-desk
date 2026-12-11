@@ -1,12 +1,15 @@
 IMAGE_TAG ?= ghcr.io/crypto-mma/lockguard-desk:v1.0.0
 
-.PHONY: test bench verify-chain lint-hygiene docker-buildx-local docker-build-multiarch
+.PHONY: test bench census verify-chain lint-hygiene docker-buildx-local docker-build-multiarch
 
 test:
 	npm test
 
 bench:
 	node bench/bench.mjs
+
+census:
+	node scripts/census-mainnet.mjs
 
 verify-chain:
 	node src/cli/verify-chain.js
