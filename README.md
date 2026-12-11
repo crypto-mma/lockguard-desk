@@ -6,6 +6,10 @@
 
 No install, no login, no passphrase. Each visitor gets a stateless, isolated in-memory session (`0 bytes` written to disk). The free Render instance may take 15 to 30 seconds to wake up on the first request.
 
+### Official Demo Video: [https://youtu.be/RbDsiqZnygA](https://youtu.be/RbDsiqZnygA)
+
+2:45 1080p demo with English narration, calm BGM, and captions.
+
 ![LockGuard Desk Logo](assets/logo-1024.png)
 
 ## First 60 Seconds Verification Flow (Zero Install)
