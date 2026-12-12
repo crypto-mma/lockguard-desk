@@ -1,4 +1,4 @@
-IMAGE_TAG ?= ghcr.io/crypto-mma/lockguard-desk:v1.0.0
+IMAGE_TAG ?= ghcr.io/crypto-mma/lockguard-desk:v1.1.0
 
 .PHONY: test bench census verify-chain lint-hygiene docker-buildx-local docker-build-multiarch
 

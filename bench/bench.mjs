@@ -41,7 +41,7 @@ function lintSolohostPackage() {
   const violations = [];
   if (!/pi\.ui\.primary\s*[:=]\s*["']?true["']?/.test(compose)) violations.push('missing pi.ui.primary=true');
   if (!/127\.0\.0\.1:\$\{PORT:-18420\}:8080/.test(compose)) violations.push('missing loopback port 127.0.0.1:${PORT:-18420}:8080');
-  if (!/ghcr\.io\/crypto-mma\/lockguard-desk:v1\.0\.0/.test(compose)) violations.push('image must be pinned ghcr.io/crypto-mma/lockguard-desk:v1.0.0');
+  if (!/ghcr\.io\/crypto-mma\/lockguard-desk:v1\.1\.0/.test(compose)) violations.push('image must be pinned ghcr.io/crypto-mma/lockguard-desk:v1.1.0');
   if (/:latest\b/.test(compose)) violations.push('forbidden :latest tag');
   if (/^\s*build:/m.test(compose)) violations.push('forbidden build:');
   if (/^\s*container_name:/m.test(compose)) violations.push('forbidden container_name:');
@@ -323,17 +323,17 @@ async function benchScaleAndResources() {
   }
 
   // 3. Docker image size if Docker daemon is running
-  let dockerInfo = { docker_daemon: 'unavailable_during_run', imageTag: 'ghcr.io/crypto-mma/lockguard-desk:v1.0.0', imageSize: null };
+  let dockerInfo = { docker_daemon: 'unavailable_during_run', imageTag: 'ghcr.io/crypto-mma/lockguard-desk:v1.1.0', imageSize: null };
   try {
     execFileSync('docker', ['info', '--format', '{{.ServerVersion}}'], { encoding: 'utf8', stdio: 'pipe', timeout: 5000 });
     const sizeOut = execFileSync(
       'docker',
-      ['images', 'ghcr.io/crypto-mma/lockguard-desk:v1.0.0', '--format', '{{.Size}}'],
+      ['images', 'ghcr.io/crypto-mma/lockguard-desk:v1.1.0', '--format', '{{.Size}}'],
       { encoding: 'utf8', stdio: 'pipe', timeout: 5000 }
     ).trim();
     dockerInfo = {
       docker_daemon: 'available',
-      imageTag: 'ghcr.io/crypto-mma/lockguard-desk:v1.0.0',
+      imageTag: 'ghcr.io/crypto-mma/lockguard-desk:v1.1.0',
       imageSize: sizeOut || 'not_built_locally',
     };
   } catch {

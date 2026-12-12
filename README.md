@@ -49,7 +49,7 @@ make docker-buildx-local
 
 # Push-ready multi-arch manifest release under crypto-mma (requires docker-container builder)
 docker buildx create --name lockguard-multiarch --use
-docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/crypto-mma/lockguard-desk:v1.0.0 --push .
+docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/crypto-mma/lockguard-desk:v1.1.0 --push .
 ```
 
 ### Option C: Pi Desktop SoloHost Package (`solohost/`)
@@ -119,7 +119,7 @@ flowchart LR
   - Exposes `GET /api/webhook/preview` and `POST /api/webhook/preview` (`?source=live|replay&seq=N` or JSON body `{ "source": "live" | "replay", "seq": 1 }`) to inspect ready-to-send Discord embed and Telegram HTML alert payloads for any session receipt without ever exposing `WEBHOOK_URL` or secret material.
   - Every preview payload includes the explicit mode badge (`LIVE MAINNET` or `SIMULATED REPLAY`), receipt `seq`, `eventType`, `severity`, `summary`, `createdAt`, full SHA-256 `currHash` and `prevHash`, direct Pi BlockExplorer link (when present), and the zero-secret notice (`Zero-Secret: 0 bytes of seed/passphrase/secret material`).
 - **Official SoloHost Package Contract & Preview Keepalive ([`solohost/docker-compose.yml`](solohost/docker-compose.yml#L1-L31), [`solohost/config_options.yml`](solohost/config_options.yml#L1-L99), [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)):**
-  - Single primary UI service labeled `pi.ui.primary: "true"`, single loopback port `"127.0.0.1:${PORT:-18420}:8080"`, pinned image `ghcr.io/crypto-mma/lockguard-desk:v1.0.0`, Docker named volume `lockguard_data:/data`, explicit `healthcheck`, `preserve_if_blank: true` on `WEBHOOK_URL`, and zero forbidden validator keys.
+  - Single primary UI service labeled `pi.ui.primary: "true"`, single loopback port `"127.0.0.1:${PORT:-18420}:8080"`, pinned image `ghcr.io/crypto-mma/lockguard-desk:v1.1.0`, Docker named volume `lockguard_data:/data`, explicit `healthcheck`, `preserve_if_blank: true` on `WEBHOOK_URL`, and zero forbidden validator keys.
   - Includes a zero-secret GitHub Actions keepalive workflow ([`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)) polling `/healthz` every 14 minutes (`*/14 * * * *`) to prevent Render free-tier cold starts.
 
 ---
@@ -148,7 +148,7 @@ Full reproducible JSON output is recorded in [`bench/results.json`](bench/result
 | 6-Scenario Fault Replay (`SIMULATED REPLAY`, 20 runs) | `100%` pass (`6 / 6`), receipt seal `p50 = 0.016 ms`, `p95 = 0.077 ms`, `0` false alerts on HTTP 429, `0`-byte secret block | Generic TCP uptime monitor (no lockup/sweeper/chain proof) |
 | Real 7-Day Mainnet Payment Replay (`3` active public accounts, `100` outgoing payments) | `0` LockGuard sweeper alerts (`0%` alert rate) vs `100` naive alerts (`100%` noise reduction on routine outgoing traffic) | Naive "alert on every outgoing payment" rule |
 | 10,000-Receipt SHA-256 `verify-chain` | `106.31 ms` full verification; `1`-byte tamper at `seq #5000` caught (`CHAIN TAMPERED @ seq #5000`); DB size `7.05 MB` | Unchained logs / manual CSV inspection |
-| Runtime Footprint (`node:22-alpine`, zero npm runtime deps) | Idle RSS `46.92 MB`; Docker image `164 MB` (`ghcr.io/crypto-mma/lockguard-desk:v1.0.0`, `linux/amd64` & `linux/arm64` verified) | SoloHost Grafana example (~450 MB+ image, ~100-150 MB idle RSS) |
+| Runtime Footprint (`node:22-alpine`, zero npm runtime deps) | Idle RSS `46.92 MB`; Docker image `164 MB` (`ghcr.io/crypto-mma/lockguard-desk:v1.1.0`, `linux/amd64` & `linux/arm64` verified) | SoloHost Grafana example (~450 MB+ image, ~100-150 MB idle RSS) |
 
 Run tests, CLI verification, hygiene checks, census, and benchmarks locally:
 ```bash
@@ -172,6 +172,21 @@ Full breakdown, methodology, and honest limitations are documented in [`docs/MAI
 | `LOCKED` Unlock Time Horizons | `<=24h: 1`, `1-7d: 2`, `7-30d: 21`, `30-365d: 38`, `>365d: 19` |
 | 7-Day Outgoing Payments (`24` active senders) | `618` outgoing payments (`618` naive alerts vs `20` LockGuard 60m `>=85%` alerts) |
 | Measured Alert Noise Reduction (empty allowlist) | **`96.76%`** (`618 -> 20`; peak 60m outflow ratio `p50 = 89.62%`, `max = 89.89%`) |
+
+---
+
+## 24-Hour Live Pi Mainnet Soak Test (`bench/soak-24h.json`)
+
+Full 25-checkpoint (`#0..#24`) raw telemetry is published in [`bench/soak-24h.json`](bench/soak-24h.json) (captured via `scripts/soak-24h.mjs` against live `https://api.mainnet.minepi.com` at `pollIntervalSec: 60`):
+
+| Soak Dimension | Measured Result (`v1.1.0` Verified) |
+| --- | --- |
+| Duration & Status | `86,400s` (24.0h, `2026-12-11T09:49:25Z` to `2026-12-12T09:49:25Z`, `status: completed`) |
+| Live Horizon Polls (`GBKIF7...CGNG`) | `1,385 / 1,387` (`99.86%`, 2 transient non-429 errors recovered cleanly, `0` HTTP 429s) |
+| Latency & Ledger Span | `p50 472 ms` / `p95 624 ms` across `+17,268` consecutive Mainnet ledgers (`#30,209,850` to `#30,227,118`) |
+| Memory (RSS) | `72.45 MB` start, `54.47 MB - 77.50 MB` across 24h, `65.86 MB` finish (`0` memory leak) |
+| Storage (SQLite WAL) | `4 KB` DB + `136.83 -> 474.80 KB` WAL during run; `60 KB` DB + `0 KB` WAL after clean checkpoint |
+| SHA-256 Hash Chain | `23` live SHA-256 receipts (`1` snapshot + `22` real hourly lockup warnings as the `7.31 Pi` lockup counted down from `D-7` through `T-24h..T-7h`), `25/25` hourly checkpoints + post-run `verifyChain()` PASS (`0.46 ms`) |
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "name": "lockguard-desk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Zero-secret Pi Mainnet lockup, sweeper outflow, and Node :31400 security watchtower with tamper-evident SHA-256 receipts.",
   "type": "module",
   "private": true,

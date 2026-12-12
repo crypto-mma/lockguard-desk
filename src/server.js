@@ -316,7 +316,7 @@ export function createAppServer(customConfig = null, deps = {}) {
       return sendJson(res, 200, {
         status: 'ok',
         service: 'lockguard-desk',
-        version: '1.0.0',
+        version: '1.1.0',
         previewMode: config.previewMode,
         horizonStatus: soloEngine ? soloEngine.horizon.getHealth().status : 'READY',
         activePreviewSessions: sessionManager ? sessionManager.size() : 0,
