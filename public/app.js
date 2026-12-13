@@ -1,63 +1,65 @@
-// LockGuard Desk SPA controller.
-// Enforces zero-secret local interception BEFORE any fetch(), maintains strict
-// visual separation between LIVE MAINNET and SIMULATED REPLAY, renders V1/V2/V3
-// inline SVG/CSS visualizations, and verifies SHA-256 receipts locally via WebCrypto.
+// LockGuard Desk v1.2.0 SPA controller.
+// Renders verified Pi Mainnet snapshot immediately on first paint (0 empty states),
+// refreshes live Pi Mainnet Horizon data seamlessly in the background, enforces
+// local 0-byte secret interception before any fetch(), renders inline SVG/CSS
+// visualizations, and verifies SHA-256 receipts locally via WebCrypto.
 
 (function () {
   const guard = window.LockGuardClientGuard;
+  const sampleHelper = window.LockGuardSampleSnapshot;
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const DEFAULT_GUARD_HINT = '24-word seed / S... secret blocked locally (0 bytes sent)';
+  const DEMO_TEST_MNEMONIC = 'abandon ability able about above absent absorb abstract absurd abuse access accident account accuse achieve acid acoustic acquire across act action actor actress actual';
 
   const els = {
-    modeLiveBtn: document.getElementById('mode-live-btn'),
-    modeReplayBtn: document.getElementById('mode-replay-btn'),
-    horizonPill: document.getElementById('horizon-status-pill'),
-    horizonDot: document.getElementById('horizon-status-dot'),
-    horizonText: document.getElementById('horizon-status-text'),
-    runtimeChip: document.getElementById('runtime-mode-chip'),
+    brandHomeLink: document.getElementById('brand-home-link'),
+    navTabs: Array.from(document.querySelectorAll('.nav-tab')),
+    viewWatch: document.getElementById('view-watch'),
+    howSection: document.getElementById('how-it-works'),
 
     alertStrip: document.getElementById('global-alert-strip'),
     alertTag: document.getElementById('global-alert-tag'),
     alertMsg: document.getElementById('global-alert-message'),
     alertDismiss: document.getElementById('global-alert-dismiss'),
 
-    watchForm: document.getElementById('watch-form'),
-    keyInput: document.getElementById('public-key-input'),
-    guardHint: document.getElementById('secret-guard-hint'),
-    nodeInput: document.getElementById('node-host-input'),
-    nodeHint: document.getElementById('node-host-hint'),
-    watchBtn: document.getElementById('watch-account-btn'),
-    sampleBtn: document.getElementById('sample-watch-btn'),
-    replayBtn: document.getElementById('fault-replay-btn'),
-    wakeupHint: document.getElementById('watch-wakeup-hint'),
+    heroStage: document.getElementById('lockups'),
+    heroLiveDot: document.getElementById('hero-live-dot'),
+    explorerLink: document.getElementById('explorer-account-link'),
+    scheduleExplorerLink: document.getElementById('schedule-explorer-link'),
+    heroFreshness: document.getElementById('hero-freshness'),
+    modeLiveBtn: document.getElementById('mode-live-btn'),
+    modeReplayBtn: document.getElementById('mode-replay-btn'),
 
+    lockupKicker: document.getElementById('lockup-kicker'),
     lockupBadge: document.getElementById('lockup-status-badge'),
     lockupValue: document.getElementById('lockup-countdown-value'),
+    lockupFocalDetail: document.getElementById('lockup-focal-detail'),
     lockupSummary: document.getElementById('lockup-balance-summary'),
+    heroSweeperSummary: document.getElementById('hero-sweeper-summary'),
+    lockupMeta: document.getElementById('lockup-predicate-meta'),
+
     lockupTimeline: document.getElementById('lockup-timeline'),
     lockupTimelineTrack: document.getElementById('lockup-timeline-track'),
     lockupTimelineMarkers: document.getElementById('lockup-timeline-markers'),
     lockupTimelineFoot: document.getElementById('lockup-timeline-foot'),
     lockupTimelineCap: document.getElementById('lockup-timeline-cap'),
-    lockupMeta: document.getElementById('lockup-predicate-meta'),
-    explorerLink: document.getElementById('explorer-account-link'),
-    lockupSourceBadge: document.getElementById('lockup-source-badge'),
 
+    watchForm: document.getElementById('watch-form'),
+    keyInput: document.getElementById('public-key-input'),
+    guardHint: document.getElementById('secret-guard-hint'),
+    watchBtn: document.getElementById('watch-account-btn'),
+    sampleBtn: document.getElementById('sample-watch-btn'),
+    replayBtn: document.getElementById('fault-replay-btn'),
+    wakeupHint: document.getElementById('watch-wakeup-hint'),
+
+    sweeperHeadline: document.getElementById('sweeper-status-headline'),
     sweeperBadge: document.getElementById('sweeper-status-badge'),
-    sweeperAnomalySub: document.getElementById('sweeper-anomaly-sub'),
-    sweeperValue: document.getElementById('sweeper-anomaly-value'),
-    sweeperThreshold: document.getElementById('sweeper-threshold-text'),
-    sweeperRatioMeta: document.getElementById('sweeper-ratio-meta'),
+    sweeperDetailLine: document.getElementById('sweeper-detail-line'),
     sweeperChartFig: document.getElementById('sweeper-window-chart'),
     sweeperChartSvg: document.getElementById('sweeper-chart-svg'),
     sweeperChartCap: document.getElementById('sweeper-chart-cap'),
-    seedBlocksStat: document.getElementById('seed-blocks-stat'),
 
-    nodeBadge: document.getElementById('node-status-badge'),
-    nodeValue: document.getElementById('node-latency-value'),
-    nodeMeta: document.getElementById('node-probe-meta'),
-    nodeDetail: document.getElementById('node-probe-detail'),
-    nodeFootnote: document.getElementById('node-card-footnote'),
+    scheduleSummaryLine: document.getElementById('schedule-summary-line'),
+    claimablesList: document.getElementById('claimables-list'),
 
     apNotice: document.getElementById('alert-preview-notice'),
     apTabs: Array.from(document.querySelectorAll('.lg-ap-tabs button[role="tab"]')),
@@ -73,12 +75,24 @@
     exportCsvBtn: document.getElementById('export-csv-btn'),
     exportJsonBtn: document.getElementById('export-json-btn'),
     ledgerTbody: document.getElementById('ledger-tbody'),
-    claimablesPanel: document.getElementById('claimables-panel'),
-    claimablesList: document.getElementById('claimables-list'),
 
+    // How It Works tab elements
+    seedBlocksStat: document.getElementById('seed-blocks-stat'),
+    testSeedBlockBtn: document.getElementById('test-seed-block-btn'),
+    nodeProbeForm: document.getElementById('node-probe-form'),
+    nodeInput: document.getElementById('node-host-input'),
+    nodeProbeBtn: document.getElementById('node-probe-btn'),
+    nodeHint: document.getElementById('node-host-hint'),
+    nodeBadge: document.getElementById('node-status-badge'),
+    nodeValue: document.getElementById('node-latency-value'),
+    nodeMeta: document.getElementById('node-probe-meta'),
+    nodeDetail: document.getElementById('node-probe-detail'),
+    runtimeModeDetail: document.getElementById('runtime-mode-detail'),
+    horizonText: document.getElementById('horizon-status-text'),
+
+    footerHowBtn: document.getElementById('footer-how-btn'),
     footerPrivacy: document.getElementById('footer-privacy-link'),
     footerTerms: document.getElementById('footer-terms-link'),
-    footerZeroSecret: document.getElementById('footer-zero-secret-btn'),
     modal: document.getElementById('info-modal'),
     modalTitle: document.getElementById('modal-title'),
     modalBody: document.getElementById('modal-body'),
@@ -92,6 +106,7 @@
   let activeUnlockEpoch = null;
   let activePreviewTab = 'discord';
   let activePreviewReceipt = null;
+  let liveRefreshStatus = 'syncing'; // syncing | live | fallback
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -100,6 +115,12 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function shortKey(k) {
+    const s = String(k || '');
+    if (s.length <= 14) return s;
+    return `${s.slice(0, 6)}...${s.slice(-4)}`;
   }
 
   function shortHash(h) {
@@ -112,8 +133,15 @@
     return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  function formatSmallPi(n) {
+    const val = Number(n) || 0;
+    if (val === 0) return '0.00';
+    if (val < 1) return val.toFixed(3);
+    return formatNumber(val);
+  }
+
   function formatDuration(sec) {
-    if (sec === null || sec === undefined || !Number.isFinite(sec)) return '--:--:--';
+    if (sec === null || sec === undefined || !Number.isFinite(sec)) return '00:00:00';
     if (sec <= 0) return '00:00:00';
     const days = Math.floor(sec / 86400);
     const hrs = Math.floor((sec % 86400) / 3600);
@@ -127,12 +155,9 @@
   }
 
   function formatShortUtc(isoOrEpochSec) {
-    let dt;
-    if (typeof isoOrEpochSec === 'number') {
-      dt = new Date(isoOrEpochSec * 1000);
-    } else {
-      dt = new Date(isoOrEpochSec);
-    }
+    const dt = typeof isoOrEpochSec === 'number'
+      ? new Date(isoOrEpochSec * 1000)
+      : new Date(isoOrEpochSec);
     if (Number.isNaN(dt.getTime())) return '';
     const mon = MONTHS[dt.getUTCMonth()];
     const day = dt.getUTCDate();
@@ -149,21 +174,32 @@
     return `${hh}:${mm} UTC`;
   }
 
-  function formatHumanWait(seconds) {
-    if (seconds <= 0) return 'now';
-    if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))} minutes`;
-    const hours = Math.floor(seconds / 3600);
-    if (hours < 24) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-    const days = Math.floor(hours / 24);
-    const remHours = hours % 24;
-    if (remHours === 0) return `${days} ${days === 1 ? 'day' : 'days'}`;
-    return `${days} ${days === 1 ? 'day' : 'days'} ${remHours} ${remHours === 1 ? 'hour' : 'hours'}`;
+  function formatUtcHms(isoOrMs) {
+    const dt = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(isoOrMs);
+    if (Number.isNaN(dt.getTime())) return '';
+    const hh = String(dt.getUTCHours()).padStart(2, '0');
+    const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+    const ss = String(dt.getUTCSeconds()).padStart(2, '0');
+    return `${hh}:${mm}:${ss} UTC`;
   }
 
-  /**
-   * Mirrors server classifyLockupTier() in src/core/rules.js so badge and ledger
-   * always display the exact same tier label (H-1 / T-Nh / D-1 / D-7).
-   */
+  function formatHumanWait(seconds) {
+    if (seconds <= 0) return 'now';
+    if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))}m`;
+    const hours = Math.floor(seconds / 3600);
+    if (hours < 24) {
+      const remMin = Math.floor((seconds % 3600) / 60);
+      return remMin > 0 ? `${hours}h ${remMin}m` : `${hours}h`;
+    }
+    const days = Math.floor(hours / 24);
+    const remHours = hours % 24;
+    if (days >= 60) {
+      const months = Math.round(days / 30);
+      return `${months} mo`;
+    }
+    return remHours === 0 ? `${days}d` : `${days}d ${remHours}h`;
+  }
+
   function lgLockupTier(secondsUntilUnlock, warnHours = 24) {
     if (secondsUntilUnlock === null || secondsUntilUnlock === undefined) return null;
     if (secondsUntilUnlock <= 0) return 'CLAIMABLE_NOW';
@@ -175,10 +211,6 @@
     return null;
   }
 
-  /**
-   * Non-linear 3-zone mapping for V1 Lockup Maturity Timeline Bar:
-   * 0-1h -> 0..18%, 1-24h -> 18..50%, 24h-7d -> 50..100%.
-   */
   function lgTimelineX(s) {
     const H = 3600;
     const D = 86400;
@@ -195,6 +227,55 @@
       .join('');
   }
 
+  // Tab Navigation (Overview / Lockups / Sweeper / Receipts / How it works)
+  function setActiveNav(navKey, { scroll = true } = {}) {
+    for (const tab of els.navTabs) {
+      const isActive = tab.dataset.nav === navKey;
+      tab.classList.toggle('active', isActive);
+      tab.setAttribute('aria-selected', String(isActive));
+    }
+
+    if (navKey === 'how') {
+      els.viewWatch.hidden = true;
+      els.howSection.hidden = false;
+      if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    els.howSection.hidden = true;
+    els.viewWatch.hidden = false;
+
+    if (!scroll) return;
+    if (navKey === 'overview') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const targetMap = {
+      lockups: document.getElementById('lockups'),
+      sweeper: document.getElementById('sweeper'),
+      receipts: document.getElementById('receipts'),
+    };
+    const targetEl = targetMap[navKey];
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  for (const tab of els.navTabs) {
+    tab.addEventListener('click', () => setActiveNav(tab.dataset.nav));
+  }
+
+  if (els.brandHomeLink) {
+    els.brandHomeLink.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      setActiveNav('overview');
+    });
+  }
+
+  if (els.footerHowBtn) {
+    els.footerHowBtn.addEventListener('click', () => setActiveNav('how'));
+  }
+
   function showAlert(kind, tag, message) {
     els.alertStrip.className = `alert-strip visible alert-${kind}`;
     els.alertTag.textContent = tag;
@@ -205,28 +286,29 @@
     els.alertStrip.className = 'alert-strip';
   }
 
-  function setGuardHintDefault() {
+  function clearGuardHint() {
+    els.guardHint.hidden = true;
     els.guardHint.className = 'field-hint';
-    els.guardHint.innerHTML = `
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-        <line x1="12" y1="8" x2="12" y2="12"></line>
-        <line x1="12" y1="16" x2="12.01" y2="16"></line>
-      </svg>
-      <span>${escapeHtml(DEFAULT_GUARD_HINT)}</span>
-    `;
+    els.guardHint.textContent = '';
+  }
+
+  function setGuardHint(kindClass, message) {
+    els.guardHint.hidden = false;
+    els.guardHint.className = `field-hint ${kindClass}`.trim();
+    els.guardHint.textContent = message;
   }
 
   function updateSeedBlockCounter() {
     const serverCount = appState?.counts?.serverBlockedSecrets || 0;
     const total = localBlockedCount + serverCount;
-    els.seedBlocksStat.innerHTML = `Seed blocks logged: <span class="mono">${total}</span> (0 bytes sent)`;
+    if (els.seedBlocksStat) {
+      els.seedBlocksStat.innerHTML = `Seed blocks logged: <span class="mono">${total}</span> (0 bytes sent)`;
+    }
   }
 
   /**
    * Immediately blocks secret keys and seed phrases locally BEFORE any fetch.
    * Works for both #public-key-input and #node-host-input.
-   * Returns true if input was blocked as secret material.
    */
   function enforceLocalSecretGuard(rawValue, targetInput = els.keyInput) {
     const check = guard.detectSecretMaterial(rawValue);
@@ -238,9 +320,12 @@
     localBlockedCount += 1;
     updateSeedBlockCounter();
 
-    const hintEl = targetInput === els.nodeInput ? els.nodeHint : els.guardHint;
-    hintEl.className = 'field-hint hint-crimson';
-    hintEl.textContent = `BLOCKED LOCALLY: ${check.reason}`;
+    if (targetInput === els.nodeInput && els.nodeHint) {
+      els.nodeHint.className = 'field-hint hint-crimson';
+      els.nodeHint.textContent = `BLOCKED LOCALLY: ${check.reason}`;
+    } else {
+      setGuardHint('hint-crimson', `BLOCKED LOCALLY: ${check.reason}`);
+    }
     showAlert('crimson', 'BLOCKED LOCALLY:', check.reason);
     return true;
   }
@@ -261,27 +346,17 @@
   }
 
   function renderHorizonHealth(horizon) {
-    if (!horizon) return;
+    if (!horizon || !els.horizonText) return;
     if (horizon.status === 'DEGRADED(Horizon)' || horizon.degraded) {
-      els.horizonPill.className = 'horizon-pill degraded tabular-nums';
-      els.horizonDot.className = 'dot dot-red';
       const checked = horizon.lastCheckedAt ? ` @ ${horizon.lastCheckedAt.slice(11, 19)}Z` : '';
       els.horizonText.textContent = `DEGRADED(Horizon)${checked}`;
-      showAlert(
-        'crimson',
-        'DEGRADED(Horizon)',
-        `${horizon.lastError || 'Upstream Horizon error'}. False green suppressed; exponential backoff active.`
-      );
       return;
     }
-
-    els.horizonPill.className = 'horizon-pill tabular-nums';
-    els.horizonDot.className = 'dot dot-teal';
     if (horizon.status === 'OK') {
-      const lat = horizon.lastLatencyMs !== null ? ` (${horizon.lastLatencyMs}ms)` : '';
-      els.horizonText.textContent = `Horizon: OK${lat}`;
+      const lat = horizon.lastLatencyMs !== null && horizon.lastLatencyMs !== undefined ? ` (${horizon.lastLatencyMs}ms)` : '';
+      els.horizonText.textContent = `OK${lat}`;
     } else {
-      els.horizonText.textContent = 'Horizon: READY';
+      els.horizonText.textContent = 'Ready';
     }
   }
 
@@ -321,8 +396,7 @@
 
     within7d.sort((a, b) => a.seconds - b.seconds);
 
-    // Cluster markers within 6px of each other
-    const trackWidth = els.lockupTimelineTrack?.clientWidth || 320;
+    const trackWidth = els.lockupTimelineTrack?.clientWidth || 640;
     const minPct = (6 / Math.max(160, trackWidth)) * 100;
     const clusters = [];
     for (const item of within7d) {
@@ -336,7 +410,13 @@
 
     if (clusters.length === 0) {
       els.lockupTimeline.classList.remove('lg-has-focal');
-      els.lockupTimelineMarkers.innerHTML = '<span class="lg-timeline-empty">No unlocks in the next 7 days</span>';
+      const nextLocked = cbs
+        .filter((c) => c.state === 'LOCKED' && typeof c.unlockAtEpoch === 'number')
+        .sort((a, b) => a.unlockAtEpoch - b.unlockAtEpoch)[0];
+      const msg = nextLocked
+        ? `Next unlock is beyond 7 days (${formatShortUtc(nextLocked.unlockAtIso || nextLocked.unlockAtEpoch)})`
+        : 'All claimable balances are unlocked';
+      els.lockupTimelineMarkers.innerHTML = `<span class="lg-timeline-empty">${escapeHtml(msg)}</span>`;
     } else {
       els.lockupTimeline.classList.add('lg-has-focal');
       els.lockupTimelineMarkers.innerHTML = clusters.map((cluster, idx) => {
@@ -366,11 +446,10 @@
       }).join('');
     }
 
-    const footLeft = claimableNowCount > 0 ? `<span>${claimableNowCount} claimable now</span>` : '<span></span>';
-    const footRight = laterCount > 0 ? `<span class="mono">+${laterCount} later</span>` : '<span></span>';
+    const footLeft = claimableNowCount > 0 ? `<span>${claimableNowCount} ready to claim now</span>` : '<span></span>';
+    const footRight = laterCount > 0 ? `<span class="mono">+${laterCount} beyond 7d</span>` : '<span></span>';
     els.lockupTimelineFoot.innerHTML = (claimableNowCount > 0 || laterCount > 0) ? `${footLeft}${footRight}` : '';
 
-    // Accessible caption
     let capText;
     if (within7d.length === 0) {
       capText = 'No unlocks in the next 7 days.';
@@ -379,24 +458,24 @@
       const zoneName = next.seconds <= 3600 ? 'H-1' : (next.seconds <= 86400 ? 'D-1' : 'D-7');
       capText = `${within7d.length} ${within7d.length === 1 ? 'unlock' : 'unlocks'} in the next 7 days. Next: ${formatNumber(next.amount)} ${next.asset} in ${formatHumanWait(next.seconds)}, in the ${zoneName} zone.`;
     }
-    if (claimableNowCount > 0) capText += ` ${claimableNowCount} claimable now.`;
-    if (laterCount > 0) capText += ` ${laterCount} later beyond 7 days.`;
+    if (claimableNowCount > 0) capText += ` ${claimableNowCount} ready to claim now.`;
+    if (laterCount > 0) capText += ` ${laterCount} beyond 7 days.`;
     els.lockupTimelineCap.textContent = capText;
   }
 
   /**
-   * V2: 60-Minute Sliding-Window Sweeper Outflow Chart (inline SVG, viewBox 0 0 320 152).
+   * V2: 60-Minute Sliding-Window Sweeper Outflow Chart (inline SVG, viewBox 0 0 360 156).
    */
   function renderSweeperChart(sweeper, snap, rt) {
     const thresholdPct = Number(rt?.sweeperThresholdPct) || 85;
     const windowMinutes = Number(rt?.sweeperWindowMinutes) || 60;
     const winMs = windowMinutes * 60 * 1000;
 
-    const X0 = 36;
-    const X1 = 308;
+    const X0 = 38;
+    const X1 = 348;
     const W = X1 - X0;
-    const Y0 = 16;
-    const Y1 = 124;
+    const Y0 = 18;
+    const Y1 = 126;
     const H = Y1 - Y0;
 
     const mapX = (frac) => X0 + Math.max(0, Math.min(1, frac)) * W;
@@ -408,38 +487,39 @@
       const minVal = Math.round(f * windowMinutes);
       const label = i === tickFracs.length - 1 ? `${minVal} min` : String(minVal);
       const anchor = i === 0 ? 'start' : (i === tickFracs.length - 1 ? 'end' : 'middle');
-      return `<text x="${mapX(f).toFixed(1)}" y="138" text-anchor="${anchor}" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">${label}</text>`;
+      return `<text x="${mapX(f).toFixed(1)}" y="140" text-anchor="${anchor}" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">${label}</text>`;
     }).join('');
 
     const payments = Array.isArray(snap?.payments) ? snap.payments : [];
     const outgoing = payments.filter((p) => p.direction === 'OUT' && Number(p.amount) > 0);
     const pw = sweeper?.peakWindow || null;
     const isAlertAbove = Boolean(pw && (sweeper.status === 'ALERT' || Number(pw.ratioPct) >= thresholdPct));
-    const alertLabelY = isAlertAbove ? Math.max(11, Y0 - 4) : Math.max(11, threshY - 5);
+    const alertLabelY = isAlertAbove ? Math.max(12, Y0 - 4) : Math.max(12, threshY - 5);
 
     const frameSvg = `
       <rect x="${X0}" y="${Y0}" width="${W}" height="${(threshY - Y0).toFixed(1)}" fill="var(--alert-bg)"></rect>
       <line x1="${X0}" y1="${mapY(100)}" x2="${X1}" y2="${mapY(100)}" stroke="var(--border)" stroke-width="1"></line>
       <line x1="${X0}" y1="${mapY(50)}" x2="${X1}" y2="${mapY(50)}" stroke="var(--border)" stroke-width="1"></line>
       <line x1="${X0}" y1="${mapY(0)}" x2="${X1}" y2="${mapY(0)}" stroke="var(--border)" stroke-width="1"></line>
-      <line x1="${X0}" y1="${threshY.toFixed(1)}" x2="${X1}" y2="${threshY.toFixed(1)}" stroke="var(--alert)" stroke-width="1" stroke-dasharray="4 3"></line>
+      <line x1="${X0}" y1="${threshY.toFixed(1)}" x2="${X1}" y2="${threshY.toFixed(1)}" stroke="var(--alert)" stroke-width="1.2" stroke-dasharray="4 3"></line>
       <text x="${X1}" y="${alertLabelY.toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="var(--alert)">Alert at ${thresholdPct}%</text>
-      <text x="30" y="${(mapY(100) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">100%</text>
-      <text x="30" y="${(mapY(50) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">50%</text>
-      <text x="30" y="${(mapY(0) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">0%</text>
+      <text x="32" y="${(mapY(100) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">100%</text>
+      <text x="32" y="${(mapY(50) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">50%</text>
+      <text x="32" y="${(mapY(0) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">0%</text>
       ${xTicksSvg}
     `;
 
     if (!pw) {
-      const emptyMsg = outgoing.length === 0
-        ? 'No outgoing payments in watched history'
-        : 'All outflow went to allowed recipients';
+      const calmMsg = outgoing.length === 0
+        ? '0 rapid outflows in recent payment history (safe below 85%)'
+        : 'All recent outflows went to allowlisted recipients';
       els.sweeperChartSvg.innerHTML = `
         ${frameSvg}
-        <text x="${((X0 + X1) / 2).toFixed(1)}" y="78" text-anchor="middle" font-size="12" fill="var(--ink-muted)">${escapeHtml(emptyMsg)}</text>
+        <line x1="${X0}" y1="${(mapY(0) - 1).toFixed(1)}" x2="${X1}" y2="${(mapY(0) - 1).toFixed(1)}" stroke="var(--primary)" stroke-width="2"></line>
+        <text x="${((X0 + X1) / 2).toFixed(1)}" y="78" text-anchor="middle" font-size="12" fill="var(--ink-muted)">${escapeHtml(calmMsg)}</text>
       `;
-      els.sweeperChartFig.setAttribute('aria-label', `${emptyMsg}. Alert threshold is ${thresholdPct}% over ${windowMinutes} minutes.`);
-      els.sweeperChartCap.textContent = `${emptyMsg}. Alert threshold is ${thresholdPct}% over ${windowMinutes} minutes.`;
+      els.sweeperChartFig.setAttribute('aria-label', `${calmMsg}. Alert threshold is ${thresholdPct}% over ${windowMinutes} minutes.`);
+      els.sweeperChartCap.textContent = `${calmMsg}. Alert threshold is ${thresholdPct}% over ${windowMinutes} minutes.`;
       return;
     }
 
@@ -461,24 +541,23 @@
       ? Number(pw.preBalancePi)
       : (Number(pw.ratioPct) > 0 ? (Number(pw.outflowTotalPi) * 100) / Number(pw.ratioPct) : 0);
 
-    // Build chronological cumulative step events [{ frac, pct, tsMs }]
+    const visualMinPct = Number(pw.outflowTotalPi) > 0 && Number(pw.ratioPct) < 1 ? 1.5 : 0;
+
     const events = [];
     if (matched.length > 0 && preBal > 0) {
       let running = 0;
       for (const m of matched) {
         running += m.amount;
         const frac = Math.max(0, Math.min(1, (m.tsMs - startMs) / winMs));
-        const pct = Math.min(100, (running / preBal) * 100);
-        events.push({ frac, pct, tsMs: m.tsMs });
+        const rawPct = Math.min(100, (running / preBal) * 100);
+        events.push({ frac, pct: Math.max(rawPct, visualMinPct * (running / Math.max(0.0001, Number(pw.outflowTotalPi)))), tsMs: m.tsMs });
       }
-      // Align final step exactly to server ratioPct
-      events[events.length - 1].pct = Math.min(100, Number(pw.ratioPct));
+      events[events.length - 1].pct = Math.max(visualMinPct, Math.min(100, Number(pw.ratioPct)));
     } else {
       const endFrac = Number.isFinite(winEndMs) ? Math.max(0, Math.min(1, (winEndMs - startMs) / winMs)) : 0;
-      events.push({ frac: endFrac, pct: Math.min(100, Number(pw.ratioPct)), tsMs: winEndMs || startMs });
+      events.push({ frac: endFrac, pct: Math.max(visualMinPct, Math.min(100, Number(pw.ratioPct))), tsMs: winEndMs || startMs });
     }
 
-    // Construct step coordinates (step-after)
     const pts = [];
     let curPct = 0;
     pts.push({ x: mapX(0), y: mapY(0), pct: 0, frac: 0 });
@@ -491,14 +570,12 @@
     }
     pts.push({ x: mapX(1), y: mapY(curPct), pct: curPct, frac: 1 });
 
-    // Area polygon under step line
     const areaD = [
       `M ${pts[0].x.toFixed(1)} ${mapY(0).toFixed(1)}`,
       ...pts.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`),
       `L ${X1} ${mapY(0).toFixed(1)} Z`,
     ].join(' ');
 
-    // Split step segments into safe (< threshold) vs alert (>= threshold)
     const safeSegs = [];
     const alertSegs = [];
     let crossPoint = null;
@@ -507,7 +584,6 @@
       const a = pts[i - 1];
       const b = pts[i];
       if (a.pct < thresholdPct && b.pct >= thresholdPct) {
-        // Vertical crossing at x = a.x
         safeSegs.push(`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${b.x.toFixed(1)} ${threshY.toFixed(1)}`);
         alertSegs.push(`M ${b.x.toFixed(1)} ${threshY.toFixed(1)} L ${b.x.toFixed(1)} ${b.y.toFixed(1)}`);
         if (!crossPoint) crossPoint = { x: b.x, y: b.y };
@@ -529,39 +605,97 @@
     const recipCount = Array.isArray(pw.recipients) ? pw.recipients.length : 1;
     const peakUtc = formatUtcHm(pw.windowEnd || peakEvent.tsMs);
     const startUtc = formatUtcHm(startMs);
-    const focalText = `${Number(pw.ratioPct).toFixed(2)}% \u00b7 ${txCount} tx \u00b7 ${peakUtc}`;
+    const ratioDisplay = Number(pw.ratioPct) === 0 && Number(pw.outflowTotalPi) > 0
+      ? `${formatSmallPi(pw.outflowTotalPi)} Pi (<0.01%)`
+      : `${Number(pw.ratioPct).toFixed(2)}%`;
+    const focalText = `${ratioDisplay} \u00b7 ${txCount} tx \u00b7 ${isAlert ? peakUtc : 'safe'}`;
 
-    // Place focal label with zero collision against "Alert at 85%" on top-right
     let labelX;
     let labelY;
     let labelAnchor;
-    if (dotX < 150) {
+    if (dotX < 180) {
       labelX = Math.max(X0 + 8, dotX + 8);
       labelAnchor = 'start';
-      labelY = isAlert ? Math.min(Y1 - 12, threshY + 16) : Math.max(Y0 + 14, peakY - 8);
+      labelY = isAlert ? Math.min(Y1 - 14, threshY + 18) : Math.max(Y0 + 18, peakY - 12);
     } else {
       labelX = Math.min(X1 - 6, dotX - 8);
       labelAnchor = 'end';
-      labelY = isAlert ? Math.min(Y1 - 12, threshY + 16) : Math.max(Y0 + 14, peakY - 8);
+      labelY = isAlert ? Math.min(Y1 - 14, threshY + 18) : Math.max(Y0 + 18, peakY - 12);
     }
 
     const dotSvg = isAlert
-      ? `<circle cx="${dotX.toFixed(1)}" cy="${dotY.toFixed(1)}" r="4" fill="var(--alert)"></circle>`
-      : `<circle cx="${peakX.toFixed(1)}" cy="${peakY.toFixed(1)}" r="3.5" fill="var(--primary)"></circle>`;
+      ? `<circle cx="${dotX.toFixed(1)}" cy="${dotY.toFixed(1)}" r="4.2" fill="var(--alert)"></circle>`
+      : `<circle cx="${peakX.toFixed(1)}" cy="${peakY.toFixed(1)}" r="3.8" fill="var(--primary)"></circle>`;
 
     els.sweeperChartSvg.innerHTML = `
       ${frameSvg}
-      <path d="${areaD}" fill="var(--primary-fixed)" opacity="0.5"></path>
+      <path d="${areaD}" fill="var(--primary-fixed)" opacity="0.55"></path>
       ${safeSegs.length ? `<path d="${safeSegs.join(' ')}" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linejoin="miter"></path>` : ''}
       ${alertSegs.length ? `<path d="${alertSegs.join(' ')}" fill="none" stroke="var(--alert)" stroke-width="2" stroke-linejoin="miter"></path>` : ''}
       ${dotSvg}
-      <text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${labelAnchor}" font-size="12" font-weight="${isAlert ? '600' : '500'}" fill="${isAlert ? 'var(--alert)' : 'var(--ink)'}">${escapeHtml(focalText)}</text>
-      ${startUtc ? `<text x="${X0}" y="150" text-anchor="start" font-size="10" fill="var(--ink-muted)" class="lg-svg-mono">${escapeHtml(startUtc)}</text>` : ''}
+      <text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${labelAnchor}" font-size="12" font-weight="600" fill="${isAlert ? 'var(--alert)' : 'var(--primary-dark)'}">${escapeHtml(focalText)}</text>
+      ${startUtc ? `<text x="${X0}" y="153" text-anchor="start" font-size="10" fill="var(--ink-subtle)" class="lg-svg-mono">Window start ${escapeHtml(startUtc)}</text>` : ''}
     `;
 
-    const summaryText = `Peak ${windowMinutes}-minute outflow was ${Number(pw.ratioPct).toFixed(2)}% of the pre-window balance, ${isAlert ? 'above' : 'below'} the ${thresholdPct}% alert line. ${txCount} ${txCount === 1 ? 'payment' : 'payments'} to ${recipCount} ${recipCount === 1 ? 'address' : 'addresses'} outside the allow list.`;
+    const summaryText = `Peak ${windowMinutes}-minute outflow was ${ratioDisplay} of the pre-window balance, ${isAlert ? 'above' : 'below'} the ${thresholdPct}% alert line. ${txCount} ${txCount === 1 ? 'payment' : 'payments'} to ${recipCount} ${recipCount === 1 ? 'address' : 'addresses'} outside the allow list.`;
     els.sweeperChartFig.setAttribute('aria-label', summaryText);
     els.sweeperChartCap.textContent = summaryText;
+  }
+
+  /**
+   * Renders scannable Upcoming Lockups editorial schedule list.
+   */
+  function renderUpcomingSchedule(snap, explorerUrl) {
+    const cbs = snap?.claimableBalances || [];
+    const nowEpoch = Math.floor(Date.now() / 1000);
+    if (els.scheduleExplorerLink && explorerUrl) {
+      els.scheduleExplorerLink.href = explorerUrl;
+    }
+
+    const claimableNow = cbs.filter((c) => c.state === 'CLAIMABLE_NOW');
+    const locked = cbs
+      .filter((c) => c.state === 'LOCKED' && typeof c.unlockAtEpoch === 'number')
+      .map((c) => ({ ...c, rem: Math.max(0, c.unlockAtEpoch - nowEpoch) }))
+      .sort((a, b) => a.rem - b.rem);
+
+    const claimableNowTotal = claimableNow.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+    els.scheduleSummaryLine.textContent = `${cbs.length} claimable record${cbs.length === 1 ? '' : 's'} tracked`;
+
+    const rowsHtml = locked.slice(0, 5).map((cb) => {
+      const utcText = formatShortUtc(cb.unlockAtIso || cb.unlockAtEpoch);
+      const waitText = formatHumanWait(cb.rem);
+      const tier = lgLockupTier(cb.rem, appState?.runtime?.lockupWarnHours || 24);
+      const tagClass = tier === 'H-1' ? 'tag-alert' : (tier ? 'tag-warn' : 'tag-neutral');
+      const tagLabel = tier || `in ${waitText}`;
+
+      return `
+        <div class="schedule-row">
+          <div>
+            <div class="schedule-amount mono">${formatNumber(cb.amount)} ${escapeHtml(cb.asset || 'Pi')}</div>
+            <div class="schedule-timing mono">${escapeHtml(utcText)}</div>
+          </div>
+          <div class="schedule-row-right">
+            <span class="status-tag ${tagClass}">${escapeHtml(tagLabel)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const readyBanner = claimableNow.length > 0
+      ? `
+        <div class="schedule-ready-banner">
+          <span><strong>${claimableNow.length} ready to claim now</strong></span>
+          <span class="mono">${formatNumber(claimableNowTotal)} Pi</span>
+        </div>
+      `
+      : '';
+
+    const moreCount = Math.max(0, locked.length - 5);
+    const moreLine = moreCount > 0
+      ? `<p class="section-sub schedule-more-note">+${moreCount} later lockup${moreCount === 1 ? '' : 's'} scheduled beyond these 5</p>`
+      : '';
+
+    els.claimablesList.innerHTML = (rowsHtml || '<p class="section-sub">No pending future lockups on this wallet.</p>') + readyBanner + moreLine;
   }
 
   /**
@@ -632,7 +766,6 @@
       return;
     }
 
-    // Default: Discord tab (institutional slate and teal palette only)
     els.apMessage.innerHTML = `
       <div class="lg-ap-discord">
         <div class="lg-ap-avatar" aria-hidden="true">LG</div>
@@ -674,23 +807,19 @@
     const rt = state?.runtime || {};
     els.apNotice.textContent = rt.webhookConfigured
       ? 'Webhook active. Preview matches the outbound alert format.'
-      : 'Preview only. This demo server has no webhook configured.';
+      : 'Preview format for Discord, Telegram, or JSON webhooks (no webhook configured on preview).';
 
     const r = pickPreviewReceipt(state);
     activePreviewReceipt = r;
 
     if (!r) {
       els.apBody.className = 'lg-ap-body lg-ap-empty-state';
-      els.apMessage.innerHTML = `
-        <div class="lg-ap-empty-box">
-          <span>Run Fault Replay to seal an alert and preview it here.</span>
-          <button type="button" class="btn btn-secondary btn-sm lg-ap-empty-replay">Run Fault Replay</button>
-        </div>
-      `;
+      const syncMsg = liveRefreshStatus === 'syncing'
+        ? 'Syncing latest Pi Mainnet receipt for browser verification...'
+        : 'Click Run fault replay above to preview a 90%+ sweeper alert and verify its SHA-256 receipt.';
+      els.apMessage.innerHTML = `<div class="lg-ap-empty-box">${escapeHtml(syncMsg)}</div>`;
       els.apReceipt.innerHTML = '';
       els.apReceipt.hidden = true;
-      const emptyBtn = els.apMessage.querySelector('.lg-ap-empty-replay');
-      if (emptyBtn) emptyBtn.addEventListener('click', () => runFaultReplayAction(emptyBtn));
       return;
     }
 
@@ -733,9 +862,7 @@
             await navigator.clipboard.writeText(curr);
           }
           copyBtn.textContent = 'Copied';
-          setTimeout(() => {
-            copyBtn.textContent = 'Copy';
-          }, 1500);
+          setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
         } catch {
           copyBtn.textContent = 'Copy';
         }
@@ -811,210 +938,227 @@
     }
   }
 
-  function renderState(state) {
+  function renderNodeProbeSection(probe, rt) {
+    if (!els.nodeBadge || !els.nodeValue) return;
+    const p = probe || { status: rt.isPreviewMode ? 'READY_SSRF_GUARDED' : 'UNCONFIGURED', host: '' };
+    const hasHost = Boolean(p.host && String(p.host).trim());
+
+    if (p.status === 'DISABLED') {
+      els.nodeBadge.className = 'status-tag tag-neutral';
+      els.nodeBadge.textContent = 'Disabled';
+      els.nodeValue.className = 'node-result-val';
+      els.nodeValue.textContent = 'Disabled';
+    } else if (!hasHost && !['REACHABLE', 'UNREACHABLE', 'BLOCKED'].includes(p.status)) {
+      els.nodeBadge.className = 'status-tag tag-neutral';
+      els.nodeBadge.textContent = 'Optional';
+      els.nodeValue.className = 'node-result-val';
+      els.nodeValue.textContent = 'No host configured';
+    } else if (p.status === 'REACHABLE') {
+      els.nodeBadge.className = 'status-tag tag-ok';
+      els.nodeBadge.textContent = 'Reachable';
+      els.nodeValue.className = 'node-result-val mono';
+      els.nodeValue.textContent = `${p.latencyMs} ms`;
+    } else if (p.status === 'UNREACHABLE') {
+      els.nodeBadge.className = 'status-tag tag-alert';
+      els.nodeBadge.textContent = 'Down';
+      els.nodeValue.className = 'node-result-val is-alert';
+      els.nodeValue.textContent = 'Unreachable';
+    } else if (p.status === 'BLOCKED') {
+      els.nodeBadge.className = 'status-tag tag-alert';
+      els.nodeBadge.textContent = 'SSRF blocked';
+      els.nodeValue.className = 'node-result-val is-alert';
+      els.nodeValue.textContent = 'Blocked by SSRF guard';
+    } else {
+      els.nodeBadge.className = 'status-tag tag-neutral';
+      els.nodeBadge.textContent = 'Ready';
+      els.nodeValue.className = 'node-result-val';
+      els.nodeValue.textContent = 'Ready to probe';
+    }
+
+    if (hasHost) {
+      const checkedLabel = p.checkedAt ? ` | Checked ${p.checkedAt.slice(11, 19)} UTC` : '';
+      els.nodeMeta.innerHTML = `TCP <span class="mono">${escapeHtml(p.host)}:${escapeHtml(String(p.port || 31400))}</span>${escapeHtml(checkedLabel)}`;
+    } else {
+      els.nodeMeta.textContent = 'Enter a public host above or set NODE_HOST in SoloHost.';
+    }
+    els.nodeDetail.textContent = p.message || 'Optional TCP :31400 reachability monitor.';
+    if (els.nodeHint) {
+      els.nodeHint.textContent = rt.isPreviewMode
+        ? 'Preview SSRF guard blocks RFC1918, loopback, link-local, and non-global IPv6 ranges.'
+        : 'SoloHost local TCP :31400 probe (optional disable for non-hairpin NAT).';
+    }
+  }
+
+  function renderState(incomingState) {
+    // Never fall back to an empty null-snapshot view if we have the verified sample snapshot
+    let state = incomingState;
+    if (!state?.snapshot && state?.mode !== 'SIMULATED_REPLAY' && sampleHelper) {
+      const fallback = sampleHelper.buildVerifiedSampleState(Date.now());
+      state = {
+        ...fallback,
+        runtime: { ...fallback.runtime, ...(incomingState?.runtime || {}) },
+        nodeProbe: incomingState?.nodeProbe || fallback.nodeProbe,
+        counts: incomingState?.counts || fallback.counts,
+      };
+    }
+
     appState = state;
     const isReplay = state.mode === 'SIMULATED_REPLAY';
     const rt = state.runtime || {};
+    const snap = state.snapshot;
 
-    // Mode toggle buttons
-    els.modeLiveBtn.className = isReplay ? 'mode-btn' : 'mode-btn active-live';
+    // Hero top border & mode segmented control
+    els.heroStage.classList.toggle('is-replay', isReplay);
+    els.modeLiveBtn.className = isReplay ? 'mode-seg' : 'mode-seg active';
     els.modeLiveBtn.setAttribute('aria-pressed', String(!isReplay));
-    els.modeReplayBtn.className = isReplay ? 'mode-btn active-replay' : 'mode-btn';
+    els.modeReplayBtn.className = isReplay ? 'mode-seg active-replay' : 'mode-seg';
     els.modeReplayBtn.setAttribute('aria-pressed', String(isReplay));
 
-    // Ledger mode label (replaces redundant Source Mode table column)
+    // Runtime & Horizon info (lives in How It Works tab)
+    if (els.runtimeModeDetail) {
+      els.runtimeModeDetail.textContent = rt.isPreviewMode
+        ? 'Stateless read-only preview (0 bytes on disk)'
+        : 'SoloHost local persistent mode (SQLite volume)';
+    }
+    renderHorizonHealth(state.horizon);
+    updateSeedBlockCounter();
+
+    // Hero Wallet Identity & Freshness
+    const walletKey = snap?.publicKey || rt.samplePublicKey || sampleHelper?.SAMPLE_KEY || '';
+    const explorerUrl = snap?.explorerAccountUrl || `${rt.explorerBase || 'https://blockexplorer.minepi.com/mainnet'}/account/${walletKey}`;
+    els.explorerLink.href = explorerUrl;
+    els.explorerLink.textContent = shortKey(walletKey);
+
+    if (isReplay) {
+      els.heroLiveDot.className = 'status-dot dot-replay';
+      els.heroFreshness.textContent = 'Simulated fault replay (isolated from live ledger)';
+    } else if (snap?.isCachedSnapshot) {
+      els.heroLiveDot.className = 'status-dot dot-live';
+      const snapLabel = formatShortUtc(snap.fetchedAt);
+      els.heroFreshness.textContent = liveRefreshStatus === 'fallback'
+        ? `Pi Mainnet snapshot (${snapLabel})`
+        : `Pi Mainnet snapshot (${snapLabel}) \u00b7 refreshing live...`;
+    } else {
+      els.heroLiveDot.className = 'status-dot dot-live';
+      const updatedTime = snap?.fetchedAt ? formatUtcHms(snap.fetchedAt) : '';
+      els.heroFreshness.textContent = updatedTime
+        ? `Live Pi Mainnet \u00b7 updated ${updatedTime}`
+        : 'Live Pi Mainnet';
+    }
+
+    // Hero Countdown & Focal Lockup Details
+    els.lockupKicker.textContent = isReplay ? 'Simulated lockup unlocks in' : 'Next lockup unlocks in';
+    els.lockupSummary.innerHTML = `<span class="mono">${formatNumber(snap.availableBalance)}</span> Pi available &middot; <span class="mono">${formatNumber(snap.claimableTotal)}</span> Pi claimable`;
+
+    const cbs = snap.claimableBalances || [];
+    const readyNowCount = cbs.filter((c) => c.state === 'CLAIMABLE_NOW').length;
+    els.lockupMeta.textContent = readyNowCount > 0
+      ? `${cbs.length} claimable balance${cbs.length === 1 ? '' : 's'} (${readyNowCount} ready now)`
+      : `${cbs.length} claimable balance${cbs.length === 1 ? '' : 's'} tracked`;
+
+    if (snap.nextUnlock && typeof snap.nextUnlock.secondsUntilUnlock === 'number') {
+      activeUnlockEpoch = snap.nextUnlock.unlockAtEpoch || (Math.floor(Date.now() / 1000) + snap.nextUnlock.secondsUntilUnlock);
+      const remNow = Math.max(0, activeUnlockEpoch - Math.floor(Date.now() / 1000));
+      els.lockupValue.textContent = formatDuration(remNow);
+      startCountdownTick();
+
+      const warnHrs = rt.lockupWarnHours || 24;
+      const tier = lgLockupTier(remNow, warnHrs);
+      if (tier === 'H-1') {
+        els.lockupBadge.className = 'status-tag tag-alert';
+        els.lockupBadge.textContent = tier;
+      } else if (tier && tier !== 'CLAIMABLE_NOW') {
+        els.lockupBadge.className = 'status-tag tag-warn';
+        els.lockupBadge.textContent = tier;
+      } else if (tier === 'CLAIMABLE_NOW') {
+        els.lockupBadge.className = 'status-tag tag-ok';
+        els.lockupBadge.textContent = 'Ready now';
+      } else {
+        els.lockupBadge.className = 'status-tag tag-ok';
+        els.lockupBadge.textContent = 'Locked';
+      }
+
+      const nextUtc = formatShortUtc(snap.nextUnlock.unlockAtIso || snap.nextUnlock.unlockAtEpoch);
+      els.lockupFocalDetail.innerHTML = `<strong class="mono">${formatNumber(snap.nextUnlock.amount)} Pi</strong> scheduled to unlock ${escapeHtml(nextUtc)}`;
+    } else {
+      activeUnlockEpoch = null;
+      if (countdownTimer) clearInterval(countdownTimer);
+      els.lockupValue.textContent = readyNowCount > 0 ? 'Ready now' : 'Clear';
+      els.lockupBadge.className = 'status-tag tag-ok';
+      els.lockupBadge.textContent = readyNowCount > 0 ? 'Claimable' : 'No lockups';
+      els.lockupFocalDetail.textContent = readyNowCount > 0
+        ? `${readyNowCount} claimable balance${readyNowCount === 1 ? '' : 's'} unlocked and ready to claim`
+        : 'No locked claimable balances on this wallet';
+    }
+
+    renderLockupTimeline(snap);
+    renderUpcomingSchedule(snap, explorerUrl);
+
+    // Sweeper Outflow Guard (Hero summary + Asymmetric editorial section + 60m SVG Chart)
+    const sweeper = state.sweeper || { status: 'PROTECTED', anomalyCount: 0, maxOutflowRatioPct: 0, peakWindow: null };
+    const ratioPct = Number(sweeper.maxOutflowRatioPct || 0);
+    const isSweeperAlert = sweeper.status === 'ALERT' || sweeper.anomalyCount > 0;
+    const thresholdPct = Number(rt.sweeperThresholdPct) || 85;
+    const pw = sweeper.peakWindow;
+
+    if (isSweeperAlert) {
+      els.heroSweeperSummary.className = 'hero-sweeper-alert';
+      els.heroSweeperSummary.textContent = `Alert \u00b7 ${ratioPct.toFixed(2)}% rapid outflow detected`;
+
+      els.sweeperHeadline.className = 'sweeper-headline sweeper-alert';
+      els.sweeperHeadline.textContent = `${ratioPct.toFixed(2)}% rapid outflow alert`;
+      els.sweeperBadge.className = 'status-tag tag-alert';
+      els.sweeperBadge.textContent = 'Alert';
+
+      const outPi = pw ? formatNumber(pw.outflowTotalPi) : '';
+      const prePi = pw ? formatNumber(pw.preBalancePi) : '';
+      els.sweeperDetailLine.innerHTML = pw
+        ? `<strong class="mono">${outPi} Pi</strong> left in one 60-minute window out of <span class="mono">${prePi} Pi</span> pre-window balance (exceeds ${thresholdPct}% threshold).`
+        : `Rapid outflow of ${ratioPct.toFixed(2)}% exceeded the ${thresholdPct}% alert threshold.`;
+    } else {
+      els.heroSweeperSummary.className = 'hero-sweeper-ok';
+      els.heroSweeperSummary.textContent = 'Protected \u00b7 0 suspicious sweeps';
+
+      els.sweeperHeadline.className = 'sweeper-headline sweeper-ok';
+      els.sweeperHeadline.textContent = 'Protected \u00b7 no rapid drain detected';
+      els.sweeperBadge.className = 'status-tag tag-ok';
+      els.sweeperBadge.textContent = 'Protected';
+
+      if (pw && Number(pw.outflowTotalPi) > 0) {
+        const pctStr = ratioPct === 0 ? '<0.01%' : `${ratioPct.toFixed(2)}%`;
+        const txLabel = `${pw.txCount || 1} ${pw.txCount === 1 ? 'payment' : 'payments'}`;
+        els.sweeperDetailLine.innerHTML = `Peak 60-minute outflow is <span class="mono">${formatSmallPi(pw.outflowTotalPi)} Pi</span> across ${escapeHtml(txLabel)} (${escapeHtml(pctStr)} of balance). Alerts fire at ${thresholdPct}% or higher to unapproved addresses.`;
+      } else {
+        els.sweeperDetailLine.textContent = `No rapid unapproved outflows observed in recent payment history. Alerts fire at ${thresholdPct}% or higher within 60 minutes.`;
+      }
+    }
+
+    renderSweeperChart(sweeper, snap, rt);
+
+    // Optional Node :31400 Probe (in How It Works tab)
+    renderNodeProbeSection(state.nodeProbe, rt);
+
+    // Ledger mode label & chain badge
     if (els.ledgerModeLabel) {
       els.ledgerModeLabel.textContent = isReplay ? 'Simulated replay' : 'Live mainnet';
       els.ledgerModeLabel.className = isReplay ? 'lg-mode-label lg-mode-replay' : 'lg-mode-label';
     }
 
-    // Runtime badge & node guidance
-    els.runtimeChip.textContent = rt.isPreviewMode ? 'Read-Only Preview' : 'SoloHost Local';
-    els.nodeHint.textContent = rt.isPreviewMode
-      ? 'Preview SSRF guard blocks RFC1918, loopback, and private hosts.'
-      : 'SoloHost local TCP :31400 probe (optional disable for non-hairpin NAT).';
-
-    renderHorizonHealth(state.horizon);
-    updateSeedBlockCounter();
-
-    // Card 1: Lockup Countdown + V1 Timeline
-    const snap = state.snapshot;
-    els.lockupSourceBadge.className = isReplay ? 'badge badge-warn' : 'badge badge-ok';
-    els.lockupSourceBadge.textContent = isReplay ? 'Simulated replay' : 'Live mainnet';
-
-    if (snap) {
-      els.explorerLink.href = snap.explorerAccountUrl || `${rt.explorerBase || 'https://blockexplorer.minepi.com/mainnet'}/account/${snap.publicKey}`;
-      els.lockupSummary.innerHTML = `<span class="mono">${formatNumber(snap.availableBalance)}</span> Pi available / <span class="mono">${formatNumber(snap.claimableTotal)}</span> Pi claimable`;
-
-      if (snap.nextUnlock && typeof snap.nextUnlock.secondsUntilUnlock === 'number') {
-        activeUnlockEpoch = snap.nextUnlock.unlockAtEpoch || (Math.floor(Date.now() / 1000) + snap.nextUnlock.secondsUntilUnlock);
-        els.lockupValue.textContent = formatDuration(snap.nextUnlock.secondsUntilUnlock);
-        startCountdownTick();
-
-        const warnHrs = rt.lockupWarnHours || 24;
-        const tier = lgLockupTier(snap.nextUnlock.secondsUntilUnlock, warnHrs);
-        if (tier === 'H-1') {
-          els.lockupBadge.className = 'badge badge-alert';
-          els.lockupBadge.textContent = tier;
-        } else if (tier && tier !== 'CLAIMABLE_NOW') {
-          els.lockupBadge.className = 'badge badge-warn';
-          els.lockupBadge.textContent = tier;
-        } else if (tier === 'CLAIMABLE_NOW') {
-          els.lockupBadge.className = 'badge badge-ok';
-          els.lockupBadge.textContent = 'Claimable';
-        } else {
-          els.lockupBadge.className = 'badge badge-ok';
-          els.lockupBadge.textContent = 'Locked';
-        }
-        const nextUtc = formatShortUtc(snap.nextUnlock.unlockAtIso || snap.nextUnlock.unlockAtEpoch);
-        els.lockupMeta.innerHTML = `Predicate <span class="mono">${escapeHtml(snap.nextUnlock.predicateKind)}</span> | Next: <span class="mono">${formatNumber(snap.nextUnlock.amount)} Pi</span> (${escapeHtml(nextUtc)})`;
-      } else {
-        activeUnlockEpoch = null;
-        if (countdownTimer) clearInterval(countdownTimer);
-        const claimableNow = (snap.claimableBalances || []).filter((c) => c.state === 'CLAIMABLE_NOW');
-        els.lockupValue.textContent = claimableNow.length > 0 ? 'Claimable' : 'No lockup';
-        els.lockupBadge.className = 'badge badge-ok';
-        els.lockupBadge.textContent = claimableNow.length > 0 ? 'Claimable' : 'Clear';
-        els.lockupMeta.textContent = `${(snap.claimableBalances || []).length} claimable record(s) verified on Horizon`;
-      }
-
-      // Render Claimable Balances Breakdown
-      const cbs = snap.claimableBalances || [];
-      if (cbs.length > 0) {
-        els.claimablesPanel.className = 'claimables-panel visible';
-        els.claimablesList.innerHTML = cbs.slice(0, 6).map((cb) => {
-          const stateBadge = cb.state === 'LOCKED'
-            ? 'badge-warn'
-            : (cb.state === 'CLAIMABLE_NOW' ? 'badge-ok' : 'badge-neutral');
-          const stateText = cb.state === 'LOCKED'
-            ? 'Locked'
-            : (cb.state === 'CLAIMABLE_NOW' ? 'Claimable' : 'Unknown');
-          const timing = cb.unlockAtIso
-            ? `Unlocks: ${cb.unlockAtIso.slice(0, 19).replace('T', ' ')} UTC`
-            : (cb.state === 'CLAIMABLE_NOW' ? 'Claimable immediately' : `Predicate: ${cb.predicateKind}`);
-          return `
-            <div class="claimable-item">
-              <div class="lg-claimable-row">
-                <strong class="mono">${formatNumber(cb.amount)} ${escapeHtml(cb.asset)}</strong>
-                <span class="badge ${stateBadge}">${escapeHtml(stateText)}</span>
-              </div>
-              <div class="lg-claimable-meta mono">${escapeHtml(timing)}</div>
-              <div class="lg-claimable-pred">Predicate: <span class="mono">${escapeHtml(cb.predicateKind)}</span></div>
-            </div>
-          `;
-        }).join('');
-      } else {
-        els.claimablesPanel.className = 'claimables-panel';
-      }
-    } else {
-      activeUnlockEpoch = null;
-      if (countdownTimer) clearInterval(countdownTimer);
-      els.lockupValue.textContent = '--:--:--';
-      els.lockupBadge.className = 'badge badge-neutral';
-      els.lockupBadge.textContent = 'Idle';
-      els.lockupSummary.textContent = 'Click Sample Mainnet Watch to load live Pi Mainnet balances';
-      els.lockupMeta.textContent = 'Horizon claimable balance predicate parser ready';
-      els.claimablesPanel.className = 'claimables-panel';
-    }
-    renderLockupTimeline(snap);
-
-    // Card 2: Sweeper Outflow Guard + V2 Chart
-    const sweeper = state.sweeper || { status: 'PROTECTED', anomalyCount: 0, maxOutflowRatioPct: 0, peakWindow: null };
-    const ratioPct = Number(sweeper.maxOutflowRatioPct || 0);
-    const isSweeperAlert = sweeper.status === 'ALERT' || sweeper.anomalyCount > 0;
-
-    els.sweeperThreshold.textContent = `Threshold: >=${rt.sweeperThresholdPct || 85}% outflow outside Allowed Recipients`;
-    els.sweeperRatioMeta.textContent = `Max observed outflow ratio: ${ratioPct.toFixed(2)}%`;
-    els.sweeperValue.textContent = `${ratioPct.toFixed(2)}%`;
-    els.sweeperValue.className = isSweeperAlert ? 'kpi-value mono lg-kpi-alert' : 'kpi-value mono';
-
-    if (isSweeperAlert) {
-      els.sweeperBadge.className = 'badge badge-alert';
-      els.sweeperBadge.textContent = 'Alert';
-      els.sweeperAnomalySub.textContent = `${sweeper.anomalyCount} ${sweeper.anomalyCount === 1 ? 'anomaly' : 'anomalies'}`;
-    } else {
-      els.sweeperBadge.className = 'badge badge-ok';
-      els.sweeperBadge.textContent = 'Protected';
-      els.sweeperAnomalySub.textContent = '';
-    }
-    renderSweeperChart(sweeper, snap, rt);
-
-    // Card 3: Node :31400 Health
-    const probe = state.nodeProbe || { status: rt.isPreviewMode ? 'READY_SSRF_GUARDED' : 'UNCONFIGURED', host: '' };
-    const hasHost = Boolean(probe.host && String(probe.host).trim());
-
-    if (probe.status === 'DISABLED') {
-      els.nodeBadge.className = 'badge badge-neutral';
-      els.nodeBadge.textContent = 'Disabled';
-      els.nodeValue.className = 'kpi-value';
-      els.nodeValue.textContent = 'Disabled';
-    } else if (!hasHost && probe.status !== 'REACHABLE' && probe.status !== 'UNREACHABLE' && probe.status !== 'BLOCKED') {
-      els.nodeBadge.className = 'badge badge-neutral';
-      els.nodeBadge.textContent = 'Optional';
-      els.nodeValue.className = 'kpi-value';
-      els.nodeValue.textContent = 'Not set';
-    } else if (probe.status === 'REACHABLE') {
-      els.nodeBadge.className = 'badge badge-ok';
-      els.nodeBadge.textContent = 'Reachable';
-      els.nodeValue.className = 'kpi-value mono';
-      els.nodeValue.textContent = `${probe.latencyMs} ms`;
-    } else if (probe.status === 'UNREACHABLE') {
-      els.nodeBadge.className = 'badge badge-alert';
-      els.nodeBadge.textContent = 'Down';
-      els.nodeValue.className = 'kpi-value lg-kpi-alert';
-      els.nodeValue.textContent = 'Down';
-    } else if (probe.status === 'BLOCKED') {
-      els.nodeBadge.className = 'badge badge-alert';
-      els.nodeBadge.textContent = 'SSRF blocked';
-      els.nodeValue.className = 'kpi-value lg-kpi-alert';
-      els.nodeValue.textContent = 'Blocked';
-    } else if (probe.status === 'READY_SSRF_GUARDED') {
-      els.nodeBadge.className = 'badge badge-ok';
-      els.nodeBadge.textContent = 'Ready (SSRF guarded)';
-      els.nodeValue.className = 'kpi-value';
-      els.nodeValue.textContent = 'Ready';
-    } else {
-      els.nodeBadge.className = 'badge badge-neutral';
-      els.nodeBadge.textContent = 'Pending';
-      els.nodeValue.className = 'kpi-value';
-      els.nodeValue.textContent = 'Pending';
-    }
-
-    if (hasHost) {
-      const checkedLabel = probe.checkedAt ? ` | Checked ${probe.checkedAt.slice(11, 19)} UTC` : '';
-      els.nodeMeta.innerHTML = `TCP <span class="mono">${escapeHtml(probe.host)}:${escapeHtml(String(probe.port || 31400))}</span>${escapeHtml(checkedLabel)}`;
-    } else {
-      els.nodeMeta.textContent = 'No host configured';
-    }
-    els.nodeDetail.textContent = probe.message || 'Optional TCP :31400 reachability monitor.';
-    if (els.nodeFootnote) {
-      els.nodeFootnote.textContent = rt.isPreviewMode
-        ? 'Preview SSRF guard blocks RFC1918, loopback, link-local, and non-global IPv6 targets'
-        : 'SoloHost local mode supports optional disable for non-hairpin NAT routers';
-    }
-
-    // Chain Verification Badge
-    const ver = state.verification || { ok: true, count: 0, message: 'CHAIN VERIFIED: 0 RECEIPTS' };
-    els.chainBadge.className = ver.ok ? 'badge badge-ok' : 'badge badge-alert';
+    const ver = state.verification || { ok: true, count: 0, message: 'Syncing chain...' };
+    els.chainBadge.className = ver.ok ? 'status-tag tag-ok' : 'status-tag tag-alert';
     els.chainBadge.textContent = ver.message;
 
-    // Receipt Ledger Table (5 columns: Seq, Event Type, Details, Hash, Explorer)
+    // Receipt Ledger Table
     const receipts = state.receipts || [];
     if (receipts.length === 0) {
+      const waitText = liveRefreshStatus === 'syncing'
+        ? 'Syncing verified Pi Mainnet receipts...'
+        : 'Click Run fault replay above to seal 4 deterministic audit receipts.';
       els.ledgerTbody.innerHTML = `
-        <tr class="lg-empty-row">
-          <td colspan="5" class="empty-state">
-            <div class="lg-empty-cta">
-              <span>Run Fault Replay to seal 4 demo receipts.</span>
-              <button type="button" class="btn btn-secondary btn-sm lg-empty-replay-btn">Run Fault Replay</button>
-            </div>
-          </td>
+        <tr>
+          <td colspan="5" class="empty-state">${escapeHtml(waitText)}</td>
         </tr>
       `;
-      const emptyReplayBtn = els.ledgerTbody.querySelector('.lg-empty-replay-btn');
-      if (emptyReplayBtn) {
-        emptyReplayBtn.addEventListener('click', () => runFaultReplayAction(emptyReplayBtn));
-      }
     } else {
       els.ledgerTbody.innerHTML = receipts.map((r) => {
         const isTamperedRow = !ver.ok && ver.failedSeq === r.seq;
@@ -1032,7 +1176,7 @@
               <div>${escapeHtml(r.summary)}</div>
               <div class="detail-ts">${escapeHtml(String(r.createdAt || '').replace('T', ' ').slice(0, 19))} UTC</div>
             </td>
-            <td class="mono" data-label="Hash">
+            <td class="mono" data-label="SHA-256">
               <div class="${currClass}" title="prev: ${escapeHtml(r.prevHash)}">${escapeHtml(shortHash(r.currHash))}${tamperSuffix}</div>
             </td>
             <td data-label="Explorer">${linkHtml}</td>
@@ -1041,7 +1185,6 @@
       }).join('');
     }
 
-    // V3 Alert Preview (after ledger render)
     renderAlertPreview(state);
   }
 
@@ -1060,7 +1203,7 @@
   }
 
   async function withButtonLoading(btn, busyLabel, siblingBtns, task) {
-    const origHtml = btn.innerHTML;
+    const origText = btn.textContent;
     const allBtns = [btn, ...(siblingBtns || [])].filter(Boolean);
     for (const b of allBtns) b.disabled = true;
     btn.setAttribute('aria-busy', 'true');
@@ -1071,9 +1214,9 @@
       els.wakeupHint.hidden = true;
       els.wakeupHint.textContent = '';
       wakeTimer = setTimeout(() => {
-        els.wakeupHint.textContent = 'Server is waking up (free tier). Usually under a minute.';
+        els.wakeupHint.textContent = 'Connecting to Pi Mainnet Horizon...';
         els.wakeupHint.hidden = false;
-      }, 10000);
+      }, 6000);
     }
 
     try {
@@ -1084,58 +1227,71 @@
         els.wakeupHint.hidden = true;
         els.wakeupHint.textContent = '';
       }
-      btn.innerHTML = origHtml;
+      btn.textContent = origText;
       btn.removeAttribute('aria-busy');
       for (const b of allBtns) b.disabled = false;
     }
   }
 
-  function scrollToTelemetryOnMobile() {
-    if (window.innerWidth <= 640) {
-      const el = document.getElementById('telemetry');
-      if (el) el.scrollIntoView({ block: 'start' });
-    }
-  }
-
-  async function submitWatch(publicKey, nodeTarget, triggerBtn = els.watchBtn) {
-    // 1. Local Zero-Secret check on BOTH inputs BEFORE any network request
+  async function submitWatch(publicKey, triggerBtn = els.watchBtn) {
     if (enforceLocalSecretGuard(publicKey, els.keyInput)) {
-      return;
-    }
-    if (enforceLocalSecretGuard(nodeTarget, els.nodeInput)) {
       return;
     }
 
     const validation = guard.validatePublicKey(publicKey);
     if (!validation.ok) {
-      els.guardHint.className = 'field-hint hint-crimson';
-      els.guardHint.textContent = validation.message;
-      showAlert('amber', 'INVALID PUBLIC KEY', validation.message);
+      setGuardHint('hint-crimson', validation.message);
+      showAlert('amber', 'Invalid public key', validation.message);
       return;
     }
 
-    els.guardHint.className = 'field-hint hint-ok';
-    els.guardHint.textContent = validation.message;
+    setGuardHint('hint-ok', validation.message);
 
     const otherBtn = triggerBtn === els.sampleBtn ? els.watchBtn : els.sampleBtn;
     await withButtonLoading(triggerBtn, 'Watching...', [otherBtn], async () => {
       try {
         const data = await apiRequest('/api/watch', {
           method: 'POST',
-          body: JSON.stringify({
-            publicKey: validation.publicKey,
-            nodeTarget: nodeTarget || '',
-          }),
+          body: JSON.stringify({ publicKey: validation.publicKey }),
         });
+        liveRefreshStatus = 'live';
         hideAlert();
+        clearGuardHint();
         renderState(data);
-        scrollToTelemetryOnMobile();
       } catch (err) {
         if (err.data?.horizon) {
           renderHorizonHealth(err.data.horizon);
-        } else {
-          showAlert('crimson', 'WATCH FAILED', err.message);
         }
+        showAlert('crimson', 'Watch failed', err.message);
+      }
+    });
+  }
+
+  async function submitNodeProbe(nodeTarget) {
+    if (enforceLocalSecretGuard(nodeTarget, els.nodeInput)) {
+      return;
+    }
+    const clean = String(nodeTarget || '').trim();
+    if (!clean) {
+      showAlert('amber', 'Node host required', 'Enter a public host such as node.example.com:31400.');
+      return;
+    }
+    await withButtonLoading(els.nodeProbeBtn, 'Probing...', [], async () => {
+      try {
+        const data = await apiRequest('/api/probe', {
+          method: 'POST',
+          body: JSON.stringify({ nodeTarget: clean }),
+        });
+        if (data.state) {
+          renderState(data.state);
+        }
+        if (data.probe?.status === 'BLOCKED') {
+          showAlert('crimson', 'SSRF guard blocked', data.probe.message);
+        } else {
+          hideAlert();
+        }
+      } catch (err) {
+        showAlert('crimson', 'Probe error', err.message);
       }
     });
   }
@@ -1144,21 +1300,20 @@
     await withButtonLoading(triggerBtn, 'Replaying...', [els.replayBtn], async () => {
       try {
         const data = await apiRequest('/api/replay/run', { method: 'POST', body: '{}' });
-        setGuardHintDefault();
+        clearGuardHint();
         showAlert(
           'amber',
-          'SIMULATED REPLAY ACTIVE',
-          'Deterministic 6-scenario fault replay sealed in isolated SIMULATED REPLAY ledger (lockup, >=85% sweeper, Node :31400 downtime recovery, Horizon 429 guard).'
+          'Simulated fault replay active:',
+          'Showing isolated 90.93% sweeper drain and T-18h lockup warning. Switch back to Live wallet anytime.'
         );
         renderState(data);
-        scrollToTelemetryOnMobile();
       } catch (err) {
-        showAlert('crimson', 'REPLAY ERROR', err.message);
+        showAlert('crimson', 'Replay error', err.message);
       }
     });
   }
 
-  // Ledger row hash-chain linkage highlight (mouseover / focusin)
+  // Ledger row hash-chain linkage highlight
   function clearChainHighlight() {
     const highlighted = els.ledgerTbody.querySelectorAll('tr.lg-chain-focus, tr.lg-chain-next');
     for (const row of highlighted) {
@@ -1186,11 +1341,9 @@
     if (!els.ledgerTbody.contains(ev.relatedTarget)) clearChainHighlight();
   });
 
-  // V3 Tab click + keyboard ArrowLeft / ArrowRight navigation
+  // Alert preview format tabs
   for (const tabBtn of els.apTabs) {
-    tabBtn.addEventListener('click', () => {
-      setActivePreviewTab(tabBtn.dataset.target);
-    });
+    tabBtn.addEventListener('click', () => setActivePreviewTab(tabBtn.dataset.target));
     tabBtn.addEventListener('keydown', (ev) => {
       const idx = els.apTabs.indexOf(tabBtn);
       let nextIdx = -1;
@@ -1207,7 +1360,7 @@
     });
   }
 
-  // Input & Guard Event Listeners
+  // Zero-Secret Guard Listeners on Public Key Input
   els.keyInput.addEventListener('paste', (ev) => {
     const pasted = ev.clipboardData?.getData('text') || '';
     if (pasted && enforceLocalSecretGuard(pasted, els.keyInput)) {
@@ -1218,56 +1371,57 @@
   els.keyInput.addEventListener('input', () => {
     const val = els.keyInput.value;
     if (!val.trim()) {
-      setGuardHintDefault();
+      clearGuardHint();
       return;
     }
     if (enforceLocalSecretGuard(val, els.keyInput)) {
       return;
     }
     const v = guard.validatePublicKey(val);
-    if (v.ok) {
-      els.guardHint.className = 'field-hint hint-ok';
-      els.guardHint.textContent = v.message;
-    } else {
-      els.guardHint.className = 'field-hint';
-      els.guardHint.textContent = v.message;
-    }
-  });
-
-  els.nodeInput.addEventListener('paste', (ev) => {
-    const pasted = ev.clipboardData?.getData('text') || '';
-    if (pasted && enforceLocalSecretGuard(pasted, els.nodeInput)) {
-      ev.preventDefault();
-    }
-  });
-
-  els.nodeInput.addEventListener('input', () => {
-    const val = els.nodeInput.value;
-    if (enforceLocalSecretGuard(val, els.nodeInput)) {
-      return;
-    }
-    const rt = appState?.runtime || {};
-    els.nodeHint.className = 'field-hint';
-    els.nodeHint.textContent = rt.isPreviewMode
-      ? 'Preview SSRF guard blocks RFC1918, loopback, and private hosts.'
-      : 'SoloHost local TCP :31400 probe (optional disable for non-hairpin NAT).';
+    setGuardHint(v.ok ? 'hint-ok' : '', v.message);
   });
 
   els.watchForm.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    submitWatch(els.keyInput.value, els.nodeInput.value.trim(), els.watchBtn);
+    submitWatch(els.keyInput.value, els.watchBtn);
   });
 
   els.sampleBtn.addEventListener('click', () => {
-    const sampleKey = appState?.runtime?.samplePublicKey || 'GBKIF7SEHC5H2GQ4I3HMAN3L4X3WJA6ONPTSM3LXFQWDWWQTCFKNCGNG';
-    els.keyInput.value = sampleKey;
-    submitWatch(sampleKey, els.nodeInput.value.trim(), els.sampleBtn);
+    const sampleKey = appState?.runtime?.samplePublicKey || sampleHelper?.SAMPLE_KEY;
+    els.keyInput.value = '';
+    clearGuardHint();
+    submitWatch(sampleKey, els.sampleBtn);
   });
 
-  els.replayBtn.addEventListener('click', () => {
-    runFaultReplayAction(els.replayBtn);
-  });
+  els.replayBtn.addEventListener('click', () => runFaultReplayAction(els.replayBtn));
 
+  // Zero-Secret Guard & Probe Form in How It Works tab
+  if (els.nodeInput) {
+    els.nodeInput.addEventListener('paste', (ev) => {
+      const pasted = ev.clipboardData?.getData('text') || '';
+      if (pasted && enforceLocalSecretGuard(pasted, els.nodeInput)) {
+        ev.preventDefault();
+      }
+    });
+    els.nodeInput.addEventListener('input', () => {
+      enforceLocalSecretGuard(els.nodeInput.value, els.nodeInput);
+    });
+  }
+
+  if (els.nodeProbeForm) {
+    els.nodeProbeForm.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      submitNodeProbe(els.nodeInput.value);
+    });
+  }
+
+  if (els.testSeedBlockBtn) {
+    els.testSeedBlockBtn.addEventListener('click', () => {
+      enforceLocalSecretGuard(DEMO_TEST_MNEMONIC, null);
+    });
+  }
+
+  // Live / Fault Replay Mode Segmented Switch
   els.modeLiveBtn.addEventListener('click', async () => {
     try {
       const data = await apiRequest('/api/mode', {
@@ -1277,7 +1431,7 @@
       hideAlert();
       renderState(data);
     } catch (err) {
-      showAlert('crimson', 'MODE SWITCH ERROR', err.message);
+      showAlert('crimson', 'Mode switch error', err.message);
     }
   });
 
@@ -1289,33 +1443,34 @@
       });
       showAlert(
         'amber',
-        'SIMULATED REPLAY VIEW',
-        'Viewing isolated SIMULATED REPLAY receipts. Switch back to LIVE MAINNET at any time.'
+        'Simulated fault replay active:',
+        'Viewing isolated simulated receipts (90.93% sweeper drain and T-18h lockup). Switch back to Live wallet anytime.'
       );
       renderState(data);
     } catch (err) {
-      showAlert('crimson', 'MODE SWITCH ERROR', err.message);
+      showAlert('crimson', 'Mode switch error', err.message);
     }
   });
 
+  // Ledger Actions
   els.verifyBtn.addEventListener('click', async () => {
     try {
       const mode = appState?.mode || 'LIVE_MAINNET';
       const res = await fetch(`/api/ledger/verify?mode=${encodeURIComponent(mode)}`);
       const data = await res.json();
       if (data.verification) {
-        els.chainBadge.className = data.verification.ok ? 'badge badge-ok' : 'badge badge-alert';
+        els.chainBadge.className = data.verification.ok ? 'status-tag tag-ok' : 'status-tag tag-alert';
         els.chainBadge.textContent = data.verification.message;
         if (data.verification.ok) {
-          showAlert('teal', 'CHAIN VERIFIED', `${data.verification.message} (${data.verification.elapsedMs}ms)`);
+          showAlert('teal', 'Chain verified:', `${data.verification.message} (${data.verification.elapsedMs}ms)`);
         } else {
-          showAlert('crimson', 'TAMPER DETECTED', `${data.verification.message} (${data.verification.reason})`);
+          showAlert('crimson', 'Tamper detected:', `${data.verification.message} (${data.verification.reason})`);
         }
       }
       const stateData = await apiRequest('/api/state');
       renderState(stateData);
     } catch (err) {
-      showAlert('crimson', 'VERIFY ERROR', err.message);
+      showAlert('crimson', 'Verify error', err.message);
     }
   });
 
@@ -1334,22 +1489,22 @@
       if (data.verification && !data.verification.ok) {
         showAlert(
           'crimson',
-          '1-BYTE TAMPER CAUGHT',
-          `${data.verification.message} | expected=${shortHash(data.verification.expectedHash)} actual=${shortHash(data.verification.actualHash)}. Click Reset Replay to restore.`
+          '1-byte tamper caught:',
+          `${data.verification.message} | expected=${shortHash(data.verification.expectedHash)} actual=${shortHash(data.verification.actualHash)}. Click Verify in browser to confirm locally.`
         );
       }
     } catch (err) {
-      showAlert('crimson', 'TAMPER TEST ERROR', err.message);
+      showAlert('crimson', 'Tamper test error', err.message);
     }
   });
 
   els.resetReplayBtn.addEventListener('click', async () => {
     try {
       const data = await apiRequest('/api/replay/reset', { method: 'POST', body: '{}' });
-      showAlert('teal', 'REPLAY RESET', 'Simulated replay ledger cleared. Live Mainnet ledger untouched.');
+      showAlert('teal', 'Replay reset:', 'Simulated replay ledger cleared. Live wallet ledger untouched.');
       renderState(data);
     } catch (err) {
-      showAlert('crimson', 'RESET ERROR', err.message);
+      showAlert('crimson', 'Reset error', err.message);
     }
   });
 
@@ -1365,7 +1520,7 @@
 
   els.alertDismiss.addEventListener('click', hideAlert);
 
-  // Modal Helpers
+  // Modal Helpers (Privacy / Terms)
   function openModal(title, html) {
     els.modalTitle.textContent = title;
     els.modalBody.innerHTML = html;
@@ -1375,20 +1530,6 @@
   function closeModal() {
     els.modal.classList.remove('open');
   }
-
-  els.footerZeroSecret.addEventListener('click', () => {
-    openModal(
-      'Zero-Secret Guarantee',
-      `
-        <p><strong>LockGuard Desk never asks for, transmits, or stores secret keys or seed phrases.</strong></p>
-        <ul>
-          <li><strong>Browser-Level Block:</strong> Any <code>S...</code> Ed25519 secret seed, 12/24-word mnemonic passphrase, or 64-hex raw private key pasted into the input is wiped immediately in JavaScript before any network request is made (<strong>0 bytes sent</strong>).</li>
-          <li><strong>Server Defense in Depth:</strong> The backend re-validates every request with full RFC 4648 Base32 decoding and CRC16-XMODEM checksum verification for <code>G...</code> public keys only.</li>
-          <li><strong>Strict Mode Isolation:</strong> <code>LIVE MAINNET</code> data comes exclusively from <code>https://api.mainnet.minepi.com</code>; fault injection runs in an isolated <code>SIMULATED REPLAY</code> ledger.</li>
-        </ul>
-      `
-    );
-  });
 
   els.footerPrivacy.addEventListener('click', (ev) => {
     ev.preventDefault();
@@ -1407,8 +1548,8 @@
     openModal(
       'Terms of Service',
       `
-        <p>LockGuard Desk is an independent MIT-licensed security watchtower for Pi Mainnet public keys and Pi Node <code>:31400</code> reachability. It does not sign transactions, hold funds, or provide financial advice.</p>
-        <p>All simulated fault events carry explicit <code>SIMULATED REPLAY</code> badges. Always verify critical activity directly on Pi BlockExplorer.</p>
+        <p>LockGuard Desk is an independent MIT-licensed security watchtower for Pi Mainnet public keys and optional Pi Node <code>:31400</code> reachability. It does not sign transactions, hold funds, or provide financial advice.</p>
+        <p>All simulated fault events carry explicit simulated labels and run in an isolated ledger. Always verify critical activity directly on Pi BlockExplorer.</p>
         <p><a class="card-link" href="/terms">Open full standalone /terms page</a></p>
       `
     );
@@ -1422,16 +1563,36 @@
     if (ev.key === 'Escape') closeModal();
   });
 
-  // Wire initial empty-state replay button before first /api/state arrives
-  const initEmptyBtn = els.ledgerTbody.querySelector('.lg-empty-replay-btn');
-  if (initEmptyBtn) {
-    initEmptyBtn.addEventListener('click', () => runFaultReplayAction(initEmptyBtn));
+  // 1. Instant 0ms First Paint from verified Pi Mainnet snapshot (never waits on RPC)
+  if (sampleHelper) {
+    renderState(sampleHelper.buildVerifiedSampleState(Date.now()));
   }
 
-  // Initial state load
-  apiRequest('/api/state')
-    .then(renderState)
-    .catch((err) => {
-      showAlert('crimson', 'INIT ERROR', err.message);
-    });
+  // 2. Seamless background hydration from server + live Pi Mainnet Horizon
+  async function hydrateLiveOnMount() {
+    try {
+      const serverState = await apiRequest('/api/state');
+      if (serverState.snapshot || serverState.mode === 'SIMULATED_REPLAY') {
+        liveRefreshStatus = 'live';
+        renderState(serverState);
+        return;
+      }
+
+      // Fresh session: keep verified snapshot painted while fetching live Pi Mainnet watch
+      const sampleKey = serverState.runtime?.samplePublicKey || sampleHelper?.SAMPLE_KEY;
+      if (!sampleKey) return;
+
+      const liveState = await apiRequest('/api/watch', {
+        method: 'POST',
+        body: JSON.stringify({ publicKey: sampleKey }),
+      });
+      liveRefreshStatus = 'live';
+      renderState(liveState);
+    } catch {
+      liveRefreshStatus = 'fallback';
+      if (appState) renderState(appState);
+    }
+  }
+
+  hydrateLiveOnMount();
 })();

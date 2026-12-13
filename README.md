@@ -4,7 +4,7 @@
 
 ### Live Read-Only HTTPS Preview: [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com)
 
-No install, no login, no passphrase. Each visitor gets a stateless, isolated in-memory session (`0 bytes` written to disk). The free Render instance is kept warm automatically by [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml) (14-minute `/healthz` ping; cold start only applies if a GitHub scheduled runner is delayed).
+No install, no login, no passphrase. The preview opens immediately with a live, verified **Sample Mainnet Watch** already active (instant first paint from a timestamped Pi Mainnet snapshot, refreshed seamlessly against live `api.mainnet.minepi.com` Horizon in the background). Each visitor gets a stateless, isolated in-memory session (`0 bytes` written to disk). The free Render instance is kept warm automatically by [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml) (5-minute `/healthz` heartbeat via `*/5 * * * *`).
 
 ### Official Demo Video: [https://youtu.be/RbDsiqZnygA](https://youtu.be/RbDsiqZnygA)
 
@@ -18,10 +18,10 @@ Running a Pi Node and watching Mainnet lockup expirations usually meant refreshi
 
 ## First 60 Seconds Verification Flow (Zero Install)
 
-1. Open [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com) (zero login, zero passphrase, stateless per-visitor isolated session).
-2. Click **Sample Mainnet Watch** to query live `api.mainnet.minepi.com` Horizon data, the claimable balance lockup countdown, and chained SHA-256 `LIVE MAINNET` receipts with Pi BlockExplorer links.
-3. Paste a test 24-word phrase or `S...` key into either input field (Public Key or Node Host) and watch the DevTools Network tab: the browser wipes it locally with `BLOCKED LOCALLY: 0 bytes sent` and 0 HTTP requests.
-4. Click **Run Fault Replay** to inspect the Lockup Maturity Timeline Bar, 60-minute Sweeper Outflow Chart (`90.93%`), and Alert Preview (`Verify in browser` via WebCrypto `SHA-256` -> `Match`), then click **Test 1-Byte Tamper** to catch `CHAIN TAMPERED @ seq #4` and verify `Mismatch` locally in-browser.
+1. Open [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com) (zero login, zero passphrase, stateless per-visitor isolated session). The first screen opens immediately on a live watched Pi Mainnet wallet (`GBKIF7...CGNG`) showing the live lockup countdown, Lockup Maturity Timeline Bar, Sweeper Outflow Guard 60-minute chart, upcoming lockups, and sealed SHA-256 `LIVE MAINNET` receipts.
+2. Click **Run fault replay** to switch to an isolated 6-scenario fault simulation (`90.93%` rapid outflow alert crossing the `85%` threshold + `T-18h` lockup warning), click **Verify in browser** (WebCrypto `SHA-256` -> `Match`, 0 network calls), then click **Test 1-byte tamper** to catch `CHAIN TAMPERED` and confirm `Mismatch` locally in-browser.
+3. Paste any test 24-word seed phrase or `S...` key into the watch input (or click **Test 0-byte seed block** in the **How it works** tab) and watch DevTools Network: the browser wipes it locally with `BLOCKED LOCALLY: 0 bytes sent` and 0 HTTP requests.
+4. Open the **How it works** tab to inspect the Zero-Secret key guard proof, optional Pi Node `:31400` TCP reachability probe (SSRF-guarded in preview mode), SHA-256 chain details, and live Horizon health.
 
 ## Quick Start (Under 1 Minute)
 
@@ -49,7 +49,7 @@ make docker-buildx-local
 
 # Push-ready multi-arch manifest release under crypto-mma (requires docker-container builder)
 docker buildx create --name lockguard-multiarch --use
-docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/crypto-mma/lockguard-desk:v1.1.0 --push .
+docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/crypto-mma/lockguard-desk:v1.2.0 --push .
 ```
 
 ### Option C: Pi Desktop SoloHost Package (`solohost/`)
@@ -118,9 +118,9 @@ flowchart LR
 - **Webhook Alert Payload Preview API ([`src/core/webhook.js`](src/core/webhook.js#L1-L239), [`src/server.js`](src/server.js#L416-L426)):**
   - Exposes `GET /api/webhook/preview` and `POST /api/webhook/preview` (`?source=live|replay&seq=N` or JSON body `{ "source": "live" | "replay", "seq": 1 }`) to inspect ready-to-send Discord embed and Telegram HTML alert payloads for any session receipt without ever exposing `WEBHOOK_URL` or secret material.
   - Every preview payload includes the explicit mode badge (`LIVE MAINNET` or `SIMULATED REPLAY`), receipt `seq`, `eventType`, `severity`, `summary`, `createdAt`, full SHA-256 `currHash` and `prevHash`, direct Pi BlockExplorer link (when present), and the zero-secret notice (`Zero-Secret: 0 bytes of seed/passphrase/secret material`).
-- **Official SoloHost Package Contract & Preview Keepalive ([`solohost/docker-compose.yml`](solohost/docker-compose.yml#L1-L31), [`solohost/config_options.yml`](solohost/config_options.yml#L1-L99), [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)):**
-  - Single primary UI service labeled `pi.ui.primary: "true"`, single loopback port `"127.0.0.1:${PORT:-18420}:8080"`, pinned image `ghcr.io/crypto-mma/lockguard-desk:v1.1.0`, Docker named volume `lockguard_data:/data`, explicit `healthcheck`, `preserve_if_blank: true` on `WEBHOOK_URL`, and zero forbidden validator keys.
-  - Includes a zero-secret GitHub Actions keepalive workflow ([`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)) polling `/healthz` every 14 minutes (`*/14 * * * *`) to prevent Render free-tier cold starts.
+- **Official SoloHost Package Contract & 5-Minute Preview Keepalive ([`solohost/docker-compose.yml`](solohost/docker-compose.yml#L1-L31), [`solohost/config_options.yml`](solohost/config_options.yml#L1-L99), [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)):**
+  - Single primary UI service labeled `pi.ui.primary: "true"`, single loopback port `"127.0.0.1:${PORT:-18420}:8080"`, pinned image `ghcr.io/crypto-mma/lockguard-desk:v1.2.0`, Docker named volume `lockguard_data:/data`, explicit `healthcheck`, `preserve_if_blank: true` on `WEBHOOK_URL`, and zero forbidden validator keys.
+  - Includes a zero-secret GitHub Actions keepalive workflow ([`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)) polling `/healthz` every 5 minutes (`*/5 * * * *`) to prevent Render free-tier cold starts.
 
 ---
 
@@ -130,8 +130,8 @@ flowchart LR
 | --- | --- |
 | Alignment with the Mainnet Listing Guidelines *(SoloHost apps must meet the same standards of quality, functionality, and utility as Pi apps, but are subject to different listing requirements on SoloHost.)* | Official `validate_api.py solohost` returns `Result: OK` and `--preview-env` passes with 0 errors ([`solohost/docker-compose.yml`](solohost/docker-compose.yml), [`solohost/config_options.yml`](solohost/config_options.yml)). No `pi` prefix, zero Pi purple/gold colors, 1024x1024 logo ([`assets/logo-1024.png`](assets/logo-1024.png)), 3 desktop screenshots, [`LICENSE`](LICENSE), [`PRIVACY.md`](PRIVACY.md) + `/privacy`, [`TERMS.md`](TERMS.md) + `/terms`. |
 | Pi utility and alignment with overall community and ecosystem needs | Directly addresses Pi Node `:31400` uptime monitoring and Mainnet lockup-expiry / sweeper-outflow vigilance without ever touching user passphrases (`G...` Base32 + CRC16-XMODEM validation, recursive `claimable_balances` parser, chronological 60-minute sliding-window `ALLOWED_RECIPIENTS` 85% outflow guard). |
-| Technical completeness and innovation | Single zero-dependency Node 22 engine running both SoloHost local daemon and per-visitor isolated stateless preview; client + server 0-byte secret guard on all inputs; full 128-bit IPv6/IPv4 SSRF defense and non-spoofable per-IP rate limiting; strict `LIVE MAINNET` vs `SIMULATED REPLAY` ledger isolation; Discord/Telegram `/api/webhook/preview` API; multi-arch `linux/amd64` + `linux/arm64` Docker build; reproducible `make bench` and `make census` harnesses ([`bench/bench.mjs`](bench/bench.mjs), [`scripts/census-mainnet.mjs`](scripts/census-mainnet.mjs)) and 32 passing automated tests ([`test/`](test/)). |
-| UI/UX, accessibility, and ease of navigation | First 60-second flow built faithfully from Stitch slate/teal design tokens ([`public/styles.css`](public/styles.css), [`public/index.html`](public/index.html)): top Zero-Secret banner, 1-click **Sample Mainnet Watch**, weighted telemetry cards (`1.4fr 1.4fr 1fr`) with pure inline SVG/CSS Lockup Maturity Timeline Bar and 60-minute Sweeper Outflow Chart, Discord/Telegram/JSON Alert Preview with zero-network WebCrypto `Verify in browser` hash check, 0px-overflow responsive mobile cards (`390px`), keyboard navigation, and 1-click CSV/JSON receipt export. |
+| Technical completeness and innovation | Single zero-dependency Node 22 engine running both SoloHost local daemon and per-visitor isolated stateless preview; instant verified-snapshot first paint with live Horizon refresh; client + server 0-byte secret guard on all inputs; full 128-bit IPv6/IPv4 SSRF defense and non-spoofable per-IP rate limiting; strict `LIVE MAINNET` vs `SIMULATED REPLAY` ledger isolation; Discord/Telegram `/api/webhook/preview` API; multi-arch `linux/amd64` + `linux/arm64` Docker build; reproducible `make bench` and `make census` harnesses ([`bench/bench.mjs`](bench/bench.mjs), [`scripts/census-mainnet.mjs`](scripts/census-mainnet.mjs)) and 33 passing automated tests ([`test/`](test/)). |
+| UI/UX, accessibility, and ease of navigation | Editorial bright-canvas/teal UI ([`public/styles.css`](public/styles.css), [`public/index.html`](public/index.html)) with zero empty initial states: opens immediately on a live watched Pi Mainnet wallet with a dominant Lockup Countdown & Timeline hero, asymmetric Sweeper Outflow Guard 60-minute SVG chart + upcoming lockup schedule, Discord/Telegram/JSON Alert Preview with zero-network WebCrypto `Verify in browser` hash check, dedicated **How it works** technical proof & Node `:31400` tab, 0px-overflow 390px mobile navigation with zero tab clipping, and 1-click CSV/JSON receipt export. |
 | Long-term utility on the Pi Mainnet blockchain | Continuous 24/7 watchtower for multiple `WATCH_PUBLIC_KEYS` with rate-limit-safe polling (`POLL_INTERVAL_SEC >= 10`), bounded SQLite receipt rotation (`MAX_RECEIPTS`), and SoloHost Docker named volume persistence suited for ongoing local Pi Desktop operation. |
 | Uniqueness and distinctive use cases | Combines Pi Mainnet `claimable_balances` lockup tracking, sliding-window rapid sweeper outflow heuristics, Pi Node `:31400` downtime-duration receipts, browser-level 0-byte seed blocking, and a verifiable SHA-256 SQLite audit chain in one lightweight 164 MB self-hosted container. |
 
@@ -148,7 +148,7 @@ Full reproducible JSON output is recorded in [`bench/results.json`](bench/result
 | 6-Scenario Fault Replay (`SIMULATED REPLAY`, 20 runs) | `100%` pass (`6 / 6`), receipt seal `p50 = 0.016 ms`, `p95 = 0.077 ms`, `0` false alerts on HTTP 429, `0`-byte secret block | Generic TCP uptime monitor (no lockup/sweeper/chain proof) |
 | Real 7-Day Mainnet Payment Replay (`3` active public accounts, `100` outgoing payments) | `0` LockGuard sweeper alerts (`0%` alert rate) vs `100` naive alerts (`100%` noise reduction on routine outgoing traffic) | Naive "alert on every outgoing payment" rule |
 | 10,000-Receipt SHA-256 `verify-chain` | `106.31 ms` full verification; `1`-byte tamper at `seq #5000` caught (`CHAIN TAMPERED @ seq #5000`); DB size `7.05 MB` | Unchained logs / manual CSV inspection |
-| Runtime Footprint (`node:22-alpine`, zero npm runtime deps) | Idle RSS `46.92 MB`; Docker image `164 MB` (`ghcr.io/crypto-mma/lockguard-desk:v1.1.0`, `linux/amd64` & `linux/arm64` verified) | SoloHost Grafana example (~450 MB+ image, ~100-150 MB idle RSS) |
+| Runtime Footprint (`node:22-alpine`, zero npm runtime deps) | Idle RSS `46.92 MB`; Docker image `164 MB` (`ghcr.io/crypto-mma/lockguard-desk:v1.2.0`, `linux/amd64` & `linux/arm64` verified) | SoloHost Grafana example (~450 MB+ image, ~100-150 MB idle RSS) |
 
 Run tests, CLI verification, hygiene checks, census, and benchmarks locally:
 ```bash

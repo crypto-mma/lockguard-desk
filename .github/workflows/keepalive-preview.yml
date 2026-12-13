@@ -2,7 +2,8 @@ name: keepalive-preview
 
 on:
   schedule:
-    - cron: '*/14 * * * *'
+    # Ping every 5 minutes to prevent Render free-tier idle spin-down
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:

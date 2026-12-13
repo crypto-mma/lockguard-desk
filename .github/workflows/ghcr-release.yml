@@ -46,11 +46,11 @@ jobs:
           set -euo pipefail
           # A v* tag push publishes only that immutable tag without overwriting
           # earlier releases. workflow_dispatch on a branch falls back to the
-          # pinned SoloHost release tag (v1.1.0) so no misleading :main tag is produced.
+          # pinned SoloHost release tag (v1.2.0) so no misleading :main tag is produced.
           if [[ "${REF_TYPE}" == "tag" && "${REF_NAME}" == v* ]]; then
             tags="${IMAGE}:${REF_NAME}"
           else
-            tags="${IMAGE}:v1.1.0"
+            tags="${IMAGE}:v1.2.0"
           fi
           echo "list=${tags}" >> "$GITHUB_OUTPUT"
           echo "Publishing: ${tags}"

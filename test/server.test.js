@@ -278,3 +278,52 @@ test('X-Forwarded-For spoofing does NOT bypass rate limit when TRUST_PROXY=false
     await new Promise((resolve) => s2.server.close(resolve));
   }
 });
+
+test('v1.2.0 healthz version and live first-screen HTML contract (zero slop banners, instant preload, How it works tab)', async () => {
+  const config = loadConfig({
+    PREVIEW_MODE: 'read-only-stateless',
+    PORT: '0',
+    POLL_INTERVAL_SEC: '10',
+  });
+  const { server, stop } = createAppServer(config, { fetchImpl: createMockHorizonFetch() });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const health = await (await fetch(`${base}/healthz`)).json();
+    assert.equal(health.status, 'ok');
+    assert.equal(health.version, '1.2.0');
+
+    const html = await (await fetch(`${base}/`)).text();
+    assert.ok(
+      html.includes('Watch a wallet without keys. Get warned before a lockup unlocks or a sweeper drains it.'),
+      'Expected top value proposition sentence'
+    );
+    assert.ok(html.includes('Read-only &middot; no keys'), 'Expected quiet Read-only · no keys subtitle');
+    assert.ok(html.includes('/sample-snapshot.js'), 'Expected verified sample snapshot preload script');
+    assert.ok(html.includes('id="how-it-works" class="how-section" aria-label="How LockGuard Desk Works" hidden'), 'Expected dedicated hidden How it works tab');
+
+    // Verify top slop banners and empty-state strings are absent from initial HTML
+    for (const forbidden of [
+      'ZERO-SECRET WATCH ONLY',
+      'NO LOGIN / WATCH-ONLY',
+      'Read-Only Preview',
+      '--:--:--',
+      'Click Sample Mainnet Watch',
+      'Run Fault Replay to seal an alert and preview it here.',
+      'No outgoing payments in watched history',
+    ]) {
+      assert.ok(!html.includes(forbidden), `Initial HTML must not contain removed slop/empty string: ${forbidden}`);
+    }
+
+    // Verify sample-snapshot.js is served cleanly with zero external deps
+    const snapRes = await fetch(`${base}/sample-snapshot.js`);
+    assert.equal(snapRes.status, 200);
+    const snapJs = await snapRes.text();
+    assert.ok(snapJs.includes(SAMPLE_MAINNET_PUBLIC_KEY));
+    assert.ok(snapJs.includes('buildVerifiedSampleState'));
+  } finally {
+    stop();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
