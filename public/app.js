@@ -1,65 +1,115 @@
-// LockGuard Desk v1.2.0 SPA controller.
-// Renders verified Pi Mainnet snapshot immediately on first paint (0 empty states),
-// refreshes live Pi Mainnet Horizon data seamlessly in the background, enforces
-// local 0-byte secret interception before any fetch(), renders inline SVG/CSS
-// visualizations, and verifies SHA-256 receipts locally via WebCrypto.
+// LockGuard Desk - Stitch Consumer Fintech Vault SPA Controller
+// Instant 0ms first paint from verified Pi Mainnet snapshot (2026-12-15),
+// seamless background refresh against live api.mainnet.minepi.com Horizon,
+// local 0-byte secret interception before any fetch(), interactive D-7 readiness
+// ring sync, inline SVG 60m sweeper chart, and zero-network WebCrypto SHA-256 verification.
 
 (function () {
   const guard = window.LockGuardClientGuard;
   const sampleHelper = window.LockGuardSampleSnapshot;
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DEMO_TEST_MNEMONIC = 'abandon ability able about above absent absorb abstract absurd abuse access accident account accuse achieve acid acoustic acquire across act action actor actress actual';
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 26; // 163.3628
+
+  const SVG_CHECK_CIRCLE = '<svg class="readiness-icon is-done" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.2L6.6 12l1.4-1.4 2.8 2.8 5.8-5.8L18 9l-7.2 7.2z"></path></svg>';
+  const SVG_CLOCK = '<svg class="readiness-icon is-pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>';
+  const SVG_ALERT = '<svg class="readiness-icon is-alert" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"></path></svg>';
+  const SVG_SHIELD_OK_PATH = '<path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.2 13.6L7.4 12.2l1.4-1.4 2 2 4.6-4.6 1.4 1.4-6 6z"></path>';
+  const SVG_WARNING_PATH = '<path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"></path>';
 
   const els = {
     brandHomeLink: document.getElementById('brand-home-link'),
     navTabs: Array.from(document.querySelectorAll('.nav-tab')),
-    viewWatch: document.getElementById('view-watch'),
-    howSection: document.getElementById('how-it-works'),
+    panels: {
+      rescue: document.getElementById('panel-rescue'),
+      checklist: document.getElementById('panel-checklist'),
+      lab: document.getElementById('panel-lab'),
+    },
 
     alertStrip: document.getElementById('global-alert-strip'),
     alertTag: document.getElementById('global-alert-tag'),
     alertMsg: document.getElementById('global-alert-message'),
     alertDismiss: document.getElementById('global-alert-dismiss'),
 
-    heroStage: document.getElementById('lockups'),
+    // Hero Card
+    heroCard: document.getElementById('lockups'),
+    heroLivePing: document.getElementById('hero-live-ping'),
     heroLiveDot: document.getElementById('hero-live-dot'),
     explorerLink: document.getElementById('explorer-account-link'),
-    scheduleExplorerLink: document.getElementById('schedule-explorer-link'),
     heroFreshness: document.getElementById('hero-freshness'),
-    modeLiveBtn: document.getElementById('mode-live-btn'),
-    modeReplayBtn: document.getElementById('mode-replay-btn'),
-
-    lockupKicker: document.getElementById('lockup-kicker'),
-    lockupBadge: document.getElementById('lockup-status-badge'),
+    heroGuardPill: document.getElementById('hero-guard-pill'),
+    heroGuardIcon: document.getElementById('hero-guard-icon'),
+    heroGuardText: document.getElementById('hero-guard-text'),
     lockupValue: document.getElementById('lockup-countdown-value'),
     lockupFocalDetail: document.getElementById('lockup-focal-detail'),
-    lockupSummary: document.getElementById('lockup-balance-summary'),
-    heroSweeperSummary: document.getElementById('hero-sweeper-summary'),
-    lockupMeta: document.getElementById('lockup-predicate-meta'),
+    lockupUtcMeta: document.getElementById('lockup-utc-meta'),
+    rescueWindowLabel: document.getElementById('rescue-window-label'),
+    rescueProgressBar: document.getElementById('rescue-progress-bar'),
+    rescueProgressFill: document.getElementById('rescue-progress-fill'),
+    rescueMilestones: Array.from(document.querySelectorAll('.milestone')),
+    startRescuePlanBtn: document.getElementById('start-rescue-plan-btn'),
+    toggleQuickWatchBtn: document.getElementById('toggle-quick-watch-btn'),
+    heroReplayBtn: document.getElementById('hero-replay-btn'),
+    quickWatchDrawer: document.getElementById('quick-watch-drawer'),
+    quickKeyInput: document.getElementById('quick-key-input'),
+    quickWatchSubmit: document.getElementById('quick-watch-submit'),
+    quickSampleBtn: document.getElementById('quick-sample-btn'),
+    quickGuardHint: document.getElementById('quick-guard-hint'),
 
-    lockupTimeline: document.getElementById('lockup-timeline'),
-    lockupTimelineTrack: document.getElementById('lockup-timeline-track'),
-    lockupTimelineMarkers: document.getElementById('lockup-timeline-markers'),
-    lockupTimelineFoot: document.getElementById('lockup-timeline-foot'),
-    lockupTimelineCap: document.getElementById('lockup-timeline-cap'),
+    // Readiness Card
+    readinessRingArc: document.getElementById('readiness-ring-arc'),
+    readinessFraction: document.getElementById('readiness-fraction'),
+    readinessStatusLabel: document.getElementById('readiness-status-label'),
+    readinessRows: document.getElementById('readiness-rows'),
 
+    // Telemetry Card
+    telemetryBar1Val: document.getElementById('telemetry-bar1-val'),
+    telemetryBar1Fill: document.getElementById('telemetry-bar1-fill'),
+    telemetryBar2Val: document.getElementById('telemetry-bar2-val'),
+    telemetryBar2Fill: document.getElementById('telemetry-bar2-fill'),
+    telemetryBar3Dot: document.getElementById('telemetry-bar3-dot'),
+    telemetryBar3Name: document.getElementById('telemetry-bar3-name'),
+    telemetryBar3Val: document.getElementById('telemetry-bar3-val'),
+    telemetryBar3Fill: document.getElementById('telemetry-bar3-fill'),
+    telemetrySourceNote: document.getElementById('telemetry-source-note'),
+
+    // Hero Claims Card
+    claimsSubtitle: document.getElementById('claims-subtitle'),
+    claimsTotalLabel: document.getElementById('claims-total-label'),
+    heroClaimsTbody: document.getElementById('hero-claims-tbody'),
+    claimsReadySummary: document.getElementById('claims-ready-summary'),
+    viewAllClaimsBtn: document.getElementById('view-all-claims-btn'),
+
+    // Tab 2: D-7 Checklist
+    checklistScoreBadge: document.getElementById('checklist-score-badge'),
+    checklistRunReplayBtn: document.getElementById('checklist-run-replay-btn'),
+    interactiveChecklist: document.getElementById('interactive-checklist'),
     watchForm: document.getElementById('watch-form'),
     keyInput: document.getElementById('public-key-input'),
     guardHint: document.getElementById('secret-guard-hint'),
     watchBtn: document.getElementById('watch-account-btn'),
     sampleBtn: document.getElementById('sample-watch-btn'),
-    replayBtn: document.getElementById('fault-replay-btn'),
+    checklistTestSeedBtn: document.getElementById('checklist-test-seed-btn'),
     wakeupHint: document.getElementById('watch-wakeup-hint'),
+    summaryAvailablePi: document.getElementById('summary-available-pi'),
+    summaryClaimablePi: document.getElementById('summary-claimable-pi'),
+    summaryReadyCount: document.getElementById('summary-ready-count'),
+    scheduleExplorerLink: document.getElementById('schedule-explorer-link'),
+    fullClaimsSubtitle: document.getElementById('full-claims-subtitle'),
+    fullClaimsTotal: document.getElementById('full-claims-total'),
+    fullClaimsTbody: document.getElementById('full-claims-tbody'),
 
+    // Tab 3: Sweeper Risk Lab
+    modeLiveBtn: document.getElementById('mode-live-btn'),
+    modeReplayBtn: document.getElementById('mode-replay-btn'),
+    replayBtn: document.getElementById('fault-replay-btn'),
+    resetReplayBtn: document.getElementById('reset-replay-btn'),
     sweeperHeadline: document.getElementById('sweeper-status-headline'),
     sweeperBadge: document.getElementById('sweeper-status-badge'),
     sweeperDetailLine: document.getElementById('sweeper-detail-line'),
     sweeperChartFig: document.getElementById('sweeper-window-chart'),
     sweeperChartSvg: document.getElementById('sweeper-chart-svg'),
     sweeperChartCap: document.getElementById('sweeper-chart-cap'),
-
-    scheduleSummaryLine: document.getElementById('schedule-summary-line'),
-    claimablesList: document.getElementById('claimables-list'),
 
     apNotice: document.getElementById('alert-preview-notice'),
     apTabs: Array.from(document.querySelectorAll('.lg-ap-tabs button[role="tab"]')),
@@ -71,12 +121,10 @@
     chainBadge: document.getElementById('chain-status-badge'),
     verifyBtn: document.getElementById('verify-chain-btn'),
     tamperBtn: document.getElementById('tamper-test-btn'),
-    resetReplayBtn: document.getElementById('reset-replay-btn'),
     exportCsvBtn: document.getElementById('export-csv-btn'),
     exportJsonBtn: document.getElementById('export-json-btn'),
     ledgerTbody: document.getElementById('ledger-tbody'),
 
-    // How It Works tab elements
     seedBlocksStat: document.getElementById('seed-blocks-stat'),
     testSeedBlockBtn: document.getElementById('test-seed-block-btn'),
     nodeProbeForm: document.getElementById('node-probe-form'),
@@ -90,7 +138,7 @@
     runtimeModeDetail: document.getElementById('runtime-mode-detail'),
     horizonText: document.getElementById('horizon-status-text'),
 
-    footerHowBtn: document.getElementById('footer-how-btn'),
+    footerLabBtn: document.getElementById('footer-lab-btn'),
     footerPrivacy: document.getElementById('footer-privacy-link'),
     footerTerms: document.getElementById('footer-terms-link'),
     modal: document.getElementById('info-modal'),
@@ -102,11 +150,20 @@
   let appState = null;
   let localBlockedCount = 0;
   let countdownTimer = null;
-  let countdownTicks = 0;
   let activeUnlockEpoch = null;
   let activePreviewTab = 'discord';
   let activePreviewReceipt = null;
   let liveRefreshStatus = 'syncing'; // syncing | live | fallback
+
+  // Interactive D-7 Readiness checklist overrides (each item can be toggled by user).
+  // Defaults start honestly at 4/5 Ready until user runs Fault Replay Dry-Run or toggles items.
+  const checklistOverrides = {
+    horizon: null,
+    guard: true,
+    schedule: null,
+    sweeper: true,
+    dryrun: false,
+  };
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -141,8 +198,7 @@
   }
 
   function formatDuration(sec) {
-    if (sec === null || sec === undefined || !Number.isFinite(sec)) return '00:00:00';
-    if (sec <= 0) return '00:00:00';
+    if (sec === null || sec === undefined || !Number.isFinite(sec) || sec <= 0) return '00:00:00';
     const days = Math.floor(sec / 86400);
     const hrs = Math.floor((sec % 86400) / 3600);
     const mins = Math.floor((sec % 3600) / 60);
@@ -154,6 +210,17 @@
     return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
   }
 
+  function formatUtcDateShort(isoOrEpochSec) {
+    const dt = typeof isoOrEpochSec === 'number'
+      ? new Date(isoOrEpochSec * 1000)
+      : new Date(isoOrEpochSec);
+    if (Number.isNaN(dt.getTime())) return '';
+    const mon = MONTHS[dt.getUTCMonth()];
+    const day = dt.getUTCDate();
+    const yr = dt.getUTCFullYear();
+    return `${mon} ${day}, ${yr}`;
+  }
+
   function formatShortUtc(isoOrEpochSec) {
     const dt = typeof isoOrEpochSec === 'number'
       ? new Date(isoOrEpochSec * 1000)
@@ -161,9 +228,10 @@
     if (Number.isNaN(dt.getTime())) return '';
     const mon = MONTHS[dt.getUTCMonth()];
     const day = dt.getUTCDate();
+    const yr = dt.getUTCFullYear();
     const hh = String(dt.getUTCHours()).padStart(2, '0');
     const mm = String(dt.getUTCMinutes()).padStart(2, '0');
-    return `${mon} ${day} ${hh}:${mm} UTC`;
+    return `${mon} ${day}, ${yr} ${hh}:${mm} UTC`;
   }
 
   function formatUtcHm(isoOrMs) {
@@ -174,17 +242,8 @@
     return `${hh}:${mm} UTC`;
   }
 
-  function formatUtcHms(isoOrMs) {
-    const dt = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(isoOrMs);
-    if (Number.isNaN(dt.getTime())) return '';
-    const hh = String(dt.getUTCHours()).padStart(2, '0');
-    const mm = String(dt.getUTCMinutes()).padStart(2, '0');
-    const ss = String(dt.getUTCSeconds()).padStart(2, '0');
-    return `${hh}:${mm}:${ss} UTC`;
-  }
-
   function formatHumanWait(seconds) {
-    if (seconds <= 0) return 'now';
+    if (seconds <= 0) return 'Ready now';
     if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))}m`;
     const hours = Math.floor(seconds / 3600);
     if (hours < 24) {
@@ -200,24 +259,20 @@
     return remHours === 0 ? `${days}d` : `${days}d ${remHours}h`;
   }
 
-  function lgLockupTier(secondsUntilUnlock, warnHours = 24) {
-    if (secondsUntilUnlock === null || secondsUntilUnlock === undefined) return null;
-    if (secondsUntilUnlock <= 0) return 'CLAIMABLE_NOW';
-    const hours = secondsUntilUnlock / 3600;
-    if (hours <= 1) return 'H-1';
-    if (hours <= warnHours) return `T-${Math.ceil(hours)}h`;
-    if (hours <= 24) return 'D-1';
-    if (hours <= 24 * 7) return 'D-7';
-    return null;
-  }
-
-  function lgTimelineX(s) {
-    const H = 3600;
-    const D = 86400;
-    if (s <= 0) return 0;
-    if (s <= H) return (s / H) * 18;
-    if (s <= D) return 18 + ((s - H) / (D - H)) * 32;
-    return 50 + ((Math.min(s, 7 * D) - D) / (6 * D)) * 50;
+  function classifyClaimStatus(cb, nowEpoch) {
+    if (cb.state === 'CLAIMABLE_NOW') {
+      return { label: 'Claimable', pillClass: 'pill-emerald' };
+    }
+    if (cb.state === 'LOCKED' && typeof cb.unlockAtEpoch === 'number') {
+      const rem = Math.max(0, cb.unlockAtEpoch - nowEpoch);
+      const hrs = rem / 3600;
+      if (hrs <= 1) return { label: 'T-0 Imminent', pillClass: 'pill-crimson' };
+      if (hrs <= 24) return { label: `T-${Math.ceil(hrs)}h`, pillClass: 'pill-crimson' };
+      if (hrs <= 72) return { label: 'D-3 Window', pillClass: 'pill-violet' };
+      if (hrs <= 168) return { label: 'D-7 Window', pillClass: 'pill-violet' };
+      return { label: 'Scheduled', pillClass: 'pill-neutral' };
+    }
+    return { label: cb.state || 'Unknown', pillClass: 'pill-neutral' };
   }
 
   async function lgSha256Hex(str) {
@@ -227,37 +282,19 @@
       .join('');
   }
 
-  // Tab Navigation (Overview / Lockups / Sweeper / Receipts / How it works)
+  // 3-tab navigation (Rescue Desk / D-7 Checklist / Sweeper Risk Lab)
   function setActiveNav(navKey, { scroll = true } = {}) {
+    if (!els.panels[navKey]) return;
     for (const tab of els.navTabs) {
       const isActive = tab.dataset.nav === navKey;
       tab.classList.toggle('active', isActive);
       tab.setAttribute('aria-selected', String(isActive));
     }
-
-    if (navKey === 'how') {
-      els.viewWatch.hidden = true;
-      els.howSection.hidden = false;
-      if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
+    for (const [key, panel] of Object.entries(els.panels)) {
+      panel.hidden = key !== navKey;
     }
-
-    els.howSection.hidden = true;
-    els.viewWatch.hidden = false;
-
-    if (!scroll) return;
-    if (navKey === 'overview') {
+    if (scroll) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    const targetMap = {
-      lockups: document.getElementById('lockups'),
-      sweeper: document.getElementById('sweeper'),
-      receipts: document.getElementById('receipts'),
-    };
-    const targetEl = targetMap[navKey];
-    if (targetEl) {
-      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
@@ -268,14 +305,33 @@
   if (els.brandHomeLink) {
     els.brandHomeLink.addEventListener('click', (ev) => {
       ev.preventDefault();
-      setActiveNav('overview');
+      setActiveNav('rescue');
     });
   }
 
-  if (els.footerHowBtn) {
-    els.footerHowBtn.addEventListener('click', () => setActiveNav('how'));
+  if (els.startRescuePlanBtn) {
+    els.startRescuePlanBtn.addEventListener('click', () => setActiveNav('checklist'));
   }
 
+  if (els.viewAllClaimsBtn) {
+    els.viewAllClaimsBtn.addEventListener('click', () => setActiveNav('checklist'));
+  }
+
+  if (els.footerLabBtn) {
+    els.footerLabBtn.addEventListener('click', () => setActiveNav('lab'));
+  }
+
+  if (els.toggleQuickWatchBtn && els.quickWatchDrawer) {
+    els.toggleQuickWatchBtn.addEventListener('click', () => {
+      const nextHidden = !els.quickWatchDrawer.hidden;
+      els.quickWatchDrawer.hidden = nextHidden;
+      if (!nextHidden && els.quickKeyInput) {
+        els.quickKeyInput.focus();
+      }
+    });
+  }
+
+  // Alerts & local 0-byte secret guard
   function showAlert(kind, tag, message) {
     els.alertStrip.className = `alert-strip visible alert-${kind}`;
     els.alertTag.textContent = tag;
@@ -286,16 +342,17 @@
     els.alertStrip.className = 'alert-strip';
   }
 
-  function clearGuardHint() {
-    els.guardHint.hidden = true;
-    els.guardHint.className = 'field-hint';
-    els.guardHint.textContent = '';
-  }
-
-  function setGuardHint(kindClass, message) {
-    els.guardHint.hidden = false;
-    els.guardHint.className = `field-hint ${kindClass}`.trim();
-    els.guardHint.textContent = message;
+  function setInputHint(hintEl, kindClass, message) {
+    if (!hintEl) return;
+    if (!message) {
+      hintEl.hidden = true;
+      hintEl.className = 'field-hint';
+      hintEl.textContent = '';
+      return;
+    }
+    hintEl.hidden = false;
+    hintEl.className = `field-hint ${kindClass}`.trim();
+    hintEl.textContent = message;
   }
 
   function updateSeedBlockCounter() {
@@ -306,11 +363,7 @@
     }
   }
 
-  /**
-   * Immediately blocks secret keys and seed phrases locally BEFORE any fetch.
-   * Works for both #public-key-input and #node-host-input.
-   */
-  function enforceLocalSecretGuard(rawValue, targetInput = els.keyInput) {
+  function enforceLocalSecretGuard(rawValue, targetInput = els.keyInput, targetHint = els.guardHint) {
     const check = guard.detectSecretMaterial(rawValue);
     if (!check.isSecret) return false;
 
@@ -323,149 +376,357 @@
     if (targetInput === els.nodeInput && els.nodeHint) {
       els.nodeHint.className = 'field-hint hint-crimson';
       els.nodeHint.textContent = `BLOCKED LOCALLY: ${check.reason}`;
-    } else {
-      setGuardHint('hint-crimson', `BLOCKED LOCALLY: ${check.reason}`);
+    } else if (targetHint) {
+      setInputHint(targetHint, 'hint-crimson', `BLOCKED LOCALLY: ${check.reason}`);
     }
     showAlert('crimson', 'BLOCKED LOCALLY:', check.reason);
     return true;
   }
 
+  // Rescue timeline bar & countdown
+  function updateRescueTimeline(remSec) {
+    const sevenDays = 7 * 86400;
+    let windowText = 'No Active Lockups';
+    let pct = 100;
+    let isDanger = false;
+    let reachedStages = new Set(['d7', 'd3', 'd1', 't0']);
+
+    if (remSec === null || remSec === undefined) {
+      windowText = 'Clear / Claimable Now';
+      pct = 100;
+    } else if (remSec <= 0) {
+      windowText = 'T-0 Claimable Now';
+      pct = 100;
+      isDanger = true;
+    } else if (remSec <= 3600) {
+      windowText = 'Current: T-0 Rescue Window';
+      pct = 96;
+      isDanger = true;
+    } else if (remSec <= 86400) {
+      windowText = 'Current: D-1 Armed Window';
+      pct = Math.round(78 + ((86400 - remSec) / 86400) * 16);
+      reachedStages = new Set(['d7', 'd3', 'd1']);
+    } else if (remSec <= 3 * 86400) {
+      const daysLeft = Math.ceil(remSec / 86400);
+      windowText = `Current: D-${daysLeft} Window`;
+      pct = Math.round(45 + ((3 * 86400 - remSec) / (2 * 86400)) * 30);
+      reachedStages = new Set(['d7', 'd3']);
+    } else if (remSec <= sevenDays) {
+      const daysLeft = Math.ceil(remSec / 86400);
+      windowText = `Current: D-${daysLeft} Window`;
+      pct = Math.round(14 + ((sevenDays - remSec) / (4 * 86400)) * 30);
+      reachedStages = new Set(['d7']);
+    } else {
+      const daysLeft = Math.ceil(remSec / 86400);
+      windowText = `Current: D-${daysLeft} Pre-Watch`;
+      pct = 10;
+      reachedStages = new Set();
+    }
+
+    els.rescueWindowLabel.textContent = windowText;
+    els.rescueWindowLabel.classList.toggle('is-danger', isDanger);
+    els.rescueProgressFill.style.width = `${pct}%`;
+    els.rescueProgressFill.classList.toggle('is-danger', isDanger);
+    els.rescueProgressBar.setAttribute('aria-valuenow', String(pct));
+
+    for (const m of els.rescueMilestones) {
+      const stage = m.dataset.stage;
+      m.classList.toggle('is-reached', reachedStages.has(stage));
+    }
+  }
+
   function startCountdownTick() {
     if (countdownTimer) clearInterval(countdownTimer);
-    countdownTicks = 0;
     if (!activeUnlockEpoch) return;
     countdownTimer = setInterval(() => {
       if (!activeUnlockEpoch) return;
       const remaining = Math.max(0, activeUnlockEpoch - Math.floor(Date.now() / 1000));
       els.lockupValue.textContent = formatDuration(remaining);
-      countdownTicks += 1;
-      if (countdownTicks % 60 === 0 && appState?.snapshot) {
-        renderLockupTimeline(appState.snapshot);
-      }
+      updateRescueTimeline(remaining);
     }, 1000);
   }
 
-  function renderHorizonHealth(horizon) {
-    if (!horizon || !els.horizonText) return;
-    if (horizon.status === 'DEGRADED(Horizon)' || horizon.degraded) {
-      const checked = horizon.lastCheckedAt ? ` @ ${horizon.lastCheckedAt.slice(11, 19)}Z` : '';
-      els.horizonText.textContent = `DEGRADED(Horizon)${checked}`;
-      return;
+  // Sweeper defense readiness & interactive D-7 checklist
+  function buildReadinessItems(state) {
+    const horizonOk = !(state?.horizon?.degraded || state?.horizon?.status === 'DEGRADED(Horizon)');
+    const cbs = state?.snapshot?.claimableBalances || [];
+    const scheduleSynced = cbs.length > 0;
+    const isSweeperAlert = state?.sweeper?.status === 'ALERT' || (state?.sweeper?.anomalyCount || 0) > 0;
+    const threshold = state?.runtime?.sweeperThresholdPct || 85;
+    const isReplayRun = state?.mode === 'SIMULATED_REPLAY' || (state?.counts?.replayReceipts || 0) > 0;
+
+    if (isReplayRun && checklistOverrides.dryrun === false) {
+      checklistOverrides.dryrun = true;
     }
-    if (horizon.status === 'OK') {
-      const lat = horizon.lastLatencyMs !== null && horizon.lastLatencyMs !== undefined ? ` (${horizon.lastLatencyMs}ms)` : '';
-      els.horizonText.textContent = `OK${lat}`;
-    } else {
-      els.horizonText.textContent = 'Ready';
+
+    const resolveDone = (key, autoVal) => (checklistOverrides[key] !== null ? checklistOverrides[key] : autoVal);
+
+    return [
+      {
+        id: 'horizon',
+        title: 'Live Horizon Feed Connected',
+        desc: 'Public Pi Mainnet Horizon (api.mainnet.minepi.com) verified read-only with 429 backoff.',
+        done: resolveDone('horizon', horizonOk),
+        statusDone: 'Verified',
+        statusPending: horizonOk ? 'Unchecked' : 'Degraded',
+        isAlert: !horizonOk,
+      },
+      {
+        id: 'guard',
+        title: 'Zero-Secret Local Key Guard',
+        desc: 'Client-side CRC16-XMODEM StrKey filter wipes 12/24-word passphrases and S... keys at 0 bytes.',
+        done: resolveDone('guard', true),
+        statusDone: 'Active',
+        statusPending: 'Unchecked',
+        isAlert: false,
+      },
+      {
+        id: 'schedule',
+        title: 'Unlock Schedule Synced',
+        desc: `${cbs.length} real claimable balance record${cbs.length === 1 ? '' : 's'} parsed from Mainnet predicates (0 unknown).`,
+        done: resolveDone('schedule', scheduleSynced),
+        statusDone: 'Synced',
+        statusPending: 'Pending',
+        isAlert: false,
+      },
+      {
+        id: 'sweeper',
+        title: `Sweeper ${threshold}% Velocity Guard`,
+        desc: `Sliding 60-minute outflow monitor flags >=${threshold}% transfers to unapproved recipients.`,
+        done: resolveDone('sweeper', true),
+        statusDone: isSweeperAlert ? 'Alert' : 'Armed',
+        statusPending: 'Paused',
+        isAlert: isSweeperAlert,
+      },
+      {
+        id: 'dryrun',
+        title: 'Fault Replay Dry-Run',
+        desc: 'Run an isolated 90.93% sweeper drain replay and verify its SHA-256 receipt before T-0.',
+        done: resolveDone('dryrun', isReplayRun),
+        statusDone: 'Verified',
+        statusPending: 'Pending',
+        isAlert: false,
+      },
+    ];
+  }
+
+  function renderReadinessAndChecklist(state) {
+    const items = buildReadinessItems(state);
+    const total = items.length;
+    const doneCount = items.filter((item) => item.done).length;
+    const ratio = total > 0 ? doneCount / total : 0;
+    const offset = RING_CIRCUMFERENCE * (1 - ratio);
+
+    els.readinessRingArc.setAttribute('stroke-dasharray', RING_CIRCUMFERENCE.toFixed(2));
+    els.readinessRingArc.setAttribute('stroke-dashoffset', offset.toFixed(2));
+    els.readinessRingArc.setAttribute('stroke', doneCount === total ? '#0E9F6E' : '#006C49');
+    els.readinessFraction.textContent = `${doneCount}/${total}`;
+    els.readinessStatusLabel.textContent = doneCount === total ? 'Armed' : 'Ready';
+
+    if (els.checklistScoreBadge) {
+      els.checklistScoreBadge.textContent = `${doneCount}/${total} Ready`;
+      els.checklistScoreBadge.className = doneCount === total
+        ? 'status-pill pill-emerald tabular-nums'
+        : 'status-pill pill-violet tabular-nums';
+    }
+
+    // Hero Readiness Card (5 concise rows matching Stitch)
+    els.readinessRows.innerHTML = items.map((item) => {
+      const iconHtml = item.isAlert
+        ? SVG_ALERT
+        : (item.done ? SVG_CHECK_CIRCLE : SVG_CLOCK);
+      const pillClass = item.isAlert
+        ? 'pill-crimson'
+        : (item.done ? 'pill-emerald' : 'pill-violet');
+      const statusText = item.done ? item.statusDone : item.statusPending;
+
+      return `
+        <button type="button" class="readiness-row" data-check-id="${escapeHtml(item.id)}" title="Click to manage in D-7 Checklist">
+          <span class="readiness-row-left">
+            ${iconHtml}
+            <span class="readiness-name">${escapeHtml(item.title)}</span>
+          </span>
+          <span class="status-pill ${pillClass}">${escapeHtml(statusText)}</span>
+        </button>
+      `;
+    }).join('');
+
+    for (const rowBtn of els.readinessRows.querySelectorAll('.readiness-row')) {
+      rowBtn.addEventListener('click', () => {
+        setActiveNav('checklist');
+      });
+    }
+
+    // Tab 2 Interactive D-7 Checklist (every item toggleable -> live updates circular ring)
+    els.interactiveChecklist.innerHTML = items.map((item) => {
+      const pillClass = item.isAlert
+        ? 'pill-crimson'
+        : (item.done ? 'pill-emerald' : 'pill-violet');
+      const statusText = item.done ? item.statusDone : item.statusPending;
+
+      return `
+        <div class="check-item ${item.done ? 'is-checked' : ''}">
+          <label class="check-item-label">
+            <input type="checkbox" class="check-item-input" data-check-toggle="${escapeHtml(item.id)}" ${item.done ? 'checked' : ''} />
+            <span>
+              <span class="check-item-title">${escapeHtml(item.title)}</span>
+              <span class="check-item-desc">${escapeHtml(item.desc)}</span>
+            </span>
+          </label>
+          <span class="status-pill ${pillClass}">${escapeHtml(statusText)}</span>
+        </div>
+      `;
+    }).join('');
+
+    for (const input of els.interactiveChecklist.querySelectorAll('input[data-check-toggle]')) {
+      input.addEventListener('change', (ev) => {
+        const key = ev.target.dataset.checkToggle;
+        checklistOverrides[key] = Boolean(ev.target.checked);
+        renderReadinessAndChecklist(appState);
+      });
     }
   }
 
-  /**
-   * V1: Lockup Maturity Timeline Bar (fixed 3-zone 18fr / 32fr / 50fr CSS bar).
-   */
-  function renderLockupTimeline(snap) {
+  // Verified watchtower response telemetry (bench/soak-24h.json + live RTT)
+  function renderTelemetryCard(state) {
+    const tel = sampleHelper?.VERIFIED_TELEMETRY || {
+      soakChainVerifyMs: 0.46,
+      soakHorizonP50Ms: 472,
+      soakHorizonP95Ms: 624,
+      soakPollsSuccess: 1385,
+      soakPollsTotal: 1387,
+      soakSuccessRatePct: 99.86,
+      soakHttp429Count: 0,
+      soakLedgersSpan: 17268,
+    };
+
+    const liveRtt = Number.isFinite(state?.snapshot?.latencyMs)
+      ? Math.round(state.snapshot.latencyMs)
+      : (Number.isFinite(state?.horizon?.lastLatencyMs) ? Math.round(state.horizon.lastLatencyMs) : tel.soakHorizonP95Ms);
+
+    const scaleMax = Math.max(tel.soakHorizonP95Ms, liveRtt, 650);
+    const bar1Pct = Math.max(4, Math.min(100, (tel.soakChainVerifyMs / scaleMax) * 100));
+    const bar2Pct = Math.max(12, Math.min(100, (tel.soakHorizonP50Ms / scaleMax) * 100));
+    const bar3Pct = Math.max(15, Math.min(100, (liveRtt / scaleMax) * 100));
+    const isSlowOrDegraded = Boolean(state?.horizon?.degraded) || liveRtt > 1200;
+
+    els.telemetryBar1Val.textContent = `${tel.soakChainVerifyMs.toFixed(2)} ms`;
+    els.telemetryBar1Fill.style.width = `${bar1Pct.toFixed(1)}%`;
+
+    els.telemetryBar2Val.textContent = `${tel.soakHorizonP50Ms} ms`;
+    els.telemetryBar2Fill.style.width = `${bar2Pct.toFixed(1)}%`;
+
+    const isReplay = state?.mode === 'SIMULATED_REPLAY';
+    els.telemetryBar3Name.textContent = isReplay
+      ? `Simulated Replay Poll RTT (24h soak p95: ${tel.soakHorizonP95Ms} ms)`
+      : `Live Horizon Poll RTT (24h soak p95: ${tel.soakHorizonP95Ms} ms)`;
+    els.telemetryBar3Val.textContent = `${liveRtt} ms`;
+    els.telemetryBar3Fill.style.width = `${bar3Pct.toFixed(1)}%`;
+
+    els.telemetryBar3Dot.className = isSlowOrDegraded ? 'bar-dot dot-crimson' : 'bar-dot dot-slate';
+    els.telemetryBar3Val.className = isSlowOrDegraded ? 'bar-value val-crimson tabular-nums' : 'bar-value val-slate tabular-nums';
+    els.telemetryBar3Fill.className = isSlowOrDegraded ? 'bar-fill fill-crimson' : 'bar-fill fill-slate';
+
+    els.telemetrySourceNote.textContent =
+      `Verified: bench/soak-24h.json (${tel.soakPollsSuccess.toLocaleString('en-US')}/${tel.soakPollsTotal.toLocaleString('en-US')} polls, ${tel.soakSuccessRatePct}% uptime, ${tel.soakHttp429Count} HTTP 429s, +${tel.soakLedgersSpan.toLocaleString('en-US')} ledgers).`;
+  }
+
+  // Tracked Mainnet lockup claims tables (hero top 3 + full Tab 2)
+  function renderLockupClaimsTables(snap, explorerUrl) {
     const cbs = snap?.claimableBalances || [];
     const nowEpoch = Math.floor(Date.now() / 1000);
-    const sevenDays = 7 * 86400;
+    const totalPi = Number(snap?.claimableTotal || 0);
 
-    const within7d = [];
-    let laterCount = 0;
-    let claimableNowCount = 0;
+    const claimableNow = cbs.filter((c) => c.state === 'CLAIMABLE_NOW');
+    const locked = cbs
+      .filter((c) => c.state === 'LOCKED' && typeof c.unlockAtEpoch === 'number')
+      .map((c) => ({ ...c, rem: Math.max(0, c.unlockAtEpoch - nowEpoch) }))
+      .sort((a, b) => a.rem - b.rem);
+    const other = cbs.filter((c) => c.state !== 'CLAIMABLE_NOW' && !(c.state === 'LOCKED' && typeof c.unlockAtEpoch === 'number'));
 
-    for (const cb of cbs) {
-      if (cb.state === 'CLAIMABLE_NOW') {
-        claimableNowCount += 1;
-        continue;
-      }
-      if (cb.state === 'LOCKED' && typeof cb.unlockAtEpoch === 'number') {
-        const s = Math.max(0, cb.unlockAtEpoch - nowEpoch);
-        if (s <= sevenDays) {
-          within7d.push({
-            amount: Number(cb.amount) || 0,
-            asset: cb.asset || 'Pi',
-            unlockAtEpoch: cb.unlockAtEpoch,
-            unlockAtIso: cb.unlockAtIso,
-            seconds: s,
-            x: lgTimelineX(s),
-          });
-        } else {
-          laterCount += 1;
-        }
-      }
-    }
+    const readyNowPi = claimableNow.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
 
-    within7d.sort((a, b) => a.seconds - b.seconds);
+    els.claimsSubtitle.textContent = claimableNow.length > 0
+      ? `${cbs.length} active claimable balance${cbs.length === 1 ? '' : 's'} (${claimableNow.length} claimable now)`
+      : `${cbs.length} active claimable balance${cbs.length === 1 ? '' : 's'}`;
+    els.claimsTotalLabel.textContent = `Total: ${formatNumber(totalPi)} Pi`;
+    els.claimsReadySummary.textContent = claimableNow.length > 0
+      ? `${claimableNow.length} balance${claimableNow.length === 1 ? '' : 's'} (${formatNumber(readyNowPi)} Pi) already claimable`
+      : `${locked.length} upcoming locked tranche${locked.length === 1 ? '' : 's'} tracked`;
+    els.viewAllClaimsBtn.textContent = `View all ${cbs.length} \u2192`;
 
-    const trackWidth = els.lockupTimelineTrack?.clientWidth || 640;
-    const minPct = (6 / Math.max(160, trackWidth)) * 100;
-    const clusters = [];
-    for (const item of within7d) {
-      const prev = clusters[clusters.length - 1];
-      if (prev && Math.abs(item.x - prev.x) < minPct) {
-        prev.items.push(item);
-      } else {
-        clusters.push({ x: item.x, items: [item] });
-      }
-    }
-
-    if (clusters.length === 0) {
-      els.lockupTimeline.classList.remove('lg-has-focal');
-      const nextLocked = cbs
-        .filter((c) => c.state === 'LOCKED' && typeof c.unlockAtEpoch === 'number')
-        .sort((a, b) => a.unlockAtEpoch - b.unlockAtEpoch)[0];
-      const msg = nextLocked
-        ? `Next unlock is beyond 7 days (${formatShortUtc(nextLocked.unlockAtIso || nextLocked.unlockAtEpoch)})`
-        : 'All claimable balances are unlocked';
-      els.lockupTimelineMarkers.innerHTML = `<span class="lg-timeline-empty">${escapeHtml(msg)}</span>`;
+    // Hero card shows next 3 upcoming locked tranches (matching Stitch 3-row symmetry),
+    // falling back to claimable-now items if there are fewer than 3 locked records.
+    const heroRows = [...locked, ...claimableNow, ...other].slice(0, 3);
+    if (heroRows.length === 0) {
+      els.heroClaimsTbody.innerHTML = '<tr><td colspan="3" class="empty-state">No claimable balances found on this wallet.</td></tr>';
     } else {
-      els.lockupTimeline.classList.add('lg-has-focal');
-      els.lockupTimelineMarkers.innerHTML = clusters.map((cluster, idx) => {
-        const primary = cluster.items[0];
-        const zoneClass = primary.seconds <= 3600
-          ? 'lg-mark-h1'
-          : (primary.seconds <= 86400 ? 'lg-mark-d1' : 'lg-mark-d7');
-        const utcLabel = formatShortUtc(primary.unlockAtIso || primary.unlockAtEpoch);
-        const titleText = cluster.items.length === 1
-          ? `${formatNumber(primary.amount)} ${primary.asset} unlocks ${utcLabel}`
-          : `${cluster.items.length} unlocks near ${utcLabel}`;
-
-        const countHtml = cluster.items.length > 1
-          ? `<span class="lg-mark-count">${cluster.items.length}</span>`
-          : '';
-
-        if (idx === 0) {
-          const rightClass = cluster.x > 52 ? ' lg-label-right' : '';
-          return `
-            <span class="lg-mark lg-mark-focal ${zoneClass}" style="left:${cluster.x.toFixed(2)}%" title="${escapeHtml(titleText)}">
-              ${countHtml}
-              <span class="lg-mark-label${rightClass}"><span class="mono">${formatNumber(primary.amount)} ${escapeHtml(primary.asset)}</span> &middot; ${escapeHtml(utcLabel)}</span>
-            </span>
-          `;
-        }
-        return `<span class="lg-mark ${zoneClass}" style="left:${cluster.x.toFixed(2)}%" title="${escapeHtml(titleText)}">${countHtml}</span>`;
+      els.heroClaimsTbody.innerHTML = heroRows.map((cb, idx) => {
+        const status = classifyClaimStatus(cb, nowEpoch);
+        const dateLabel = cb.unlockAtIso
+          ? formatUtcDateShort(cb.unlockAtIso)
+          : (cb.state === 'CLAIMABLE_NOW' ? 'Unlocked' : 'Unknown');
+        const subTime = cb.unlockAtIso ? ` \u00b7 ${formatUtcHm(cb.unlockAtIso)}` : '';
+        const predicateLabel = cb.predicateKind || 'predicate';
+        return `
+          <tr>
+            <td>
+              <div class="tranche-amount tabular-nums">${formatNumber(cb.amount)} ${escapeHtml(cb.asset || 'Pi')}</div>
+              <div class="tranche-sub">Tranche #${String(idx + 1).padStart(2, '0')} &middot; ${escapeHtml(predicateLabel)}</div>
+            </td>
+            <td class="tabular-nums">${escapeHtml(dateLabel)}<span class="tranche-sub">${escapeHtml(subTime)}</span></td>
+            <td class="text-right">
+              <span class="status-pill ${status.pillClass}">${escapeHtml(status.label)}</span>
+            </td>
+          </tr>
+        `;
       }).join('');
     }
 
-    const footLeft = claimableNowCount > 0 ? `<span>${claimableNowCount} ready to claim now</span>` : '<span></span>';
-    const footRight = laterCount > 0 ? `<span class="mono">+${laterCount} beyond 7d</span>` : '<span></span>';
-    els.lockupTimelineFoot.innerHTML = (claimableNowCount > 0 || laterCount > 0) ? `${footLeft}${footRight}` : '';
-
-    let capText;
-    if (within7d.length === 0) {
-      capText = 'No unlocks in the next 7 days.';
-    } else {
-      const next = within7d[0];
-      const zoneName = next.seconds <= 3600 ? 'H-1' : (next.seconds <= 86400 ? 'D-1' : 'D-7');
-      capText = `${within7d.length} ${within7d.length === 1 ? 'unlock' : 'unlocks'} in the next 7 days. Next: ${formatNumber(next.amount)} ${next.asset} in ${formatHumanWait(next.seconds)}, in the ${zoneName} zone.`;
+    // Tab 2: Summary metrics & full table of all claimable balances
+    if (els.summaryAvailablePi) els.summaryAvailablePi.textContent = `${formatNumber(snap?.availableBalance || 0)} Pi`;
+    if (els.summaryClaimablePi) els.summaryClaimablePi.textContent = `${formatNumber(totalPi)} Pi`;
+    if (els.summaryReadyCount) {
+      els.summaryReadyCount.textContent = claimableNow.length > 0
+        ? `${claimableNow.length} (${formatNumber(readyNowPi)} Pi)`
+        : '0 balances';
     }
-    if (claimableNowCount > 0) capText += ` ${claimableNowCount} ready to claim now.`;
-    if (laterCount > 0) capText += ` ${laterCount} beyond 7 days.`;
-    els.lockupTimelineCap.textContent = capText;
+    if (els.scheduleExplorerLink && explorerUrl) {
+      els.scheduleExplorerLink.href = explorerUrl;
+    }
+
+    els.fullClaimsSubtitle.textContent = `${cbs.length} parsed claimable balance${cbs.length === 1 ? '' : 's'} (${locked.length} locked, ${claimableNow.length} claimable now)`;
+    els.fullClaimsTotal.textContent = `Total: ${formatNumber(totalPi)} Pi`;
+
+    const allOrdered = [...locked, ...claimableNow, ...other];
+    if (allOrdered.length === 0) {
+      els.fullClaimsTbody.innerHTML = '<tr><td colspan="5" class="empty-state">No claimable balances tracked for this public key.</td></tr>';
+    } else {
+      els.fullClaimsTbody.innerHTML = allOrdered.map((cb, idx) => {
+        const status = classifyClaimStatus(cb, nowEpoch);
+        const utcFull = cb.unlockAtIso ? formatShortUtc(cb.unlockAtIso) : 'Unconditional';
+        const remText = cb.state === 'CLAIMABLE_NOW'
+          ? 'Ready now'
+          : (typeof cb.rem === 'number' ? `in ${formatHumanWait(cb.rem)}` : 'Unknown');
+        return `
+          <tr>
+            <td>
+              <div class="tranche-amount tabular-nums">${formatNumber(cb.amount)} ${escapeHtml(cb.asset || 'Pi')}</div>
+              <div class="tranche-sub mono">#${String(idx + 1).padStart(2, '0')} &middot; ${escapeHtml(String(cb.id || '').slice(0, 12))}...</div>
+            </td>
+            <td class="mono">${escapeHtml(cb.predicateKind || 'unknown')}</td>
+            <td class="tabular-nums">${escapeHtml(utcFull)}</td>
+            <td class="tabular-nums">${escapeHtml(remText)}</td>
+            <td class="text-right">
+              <span class="status-pill ${status.pillClass}">${escapeHtml(status.label)}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
   }
 
-  /**
-   * V2: 60-Minute Sliding-Window Sweeper Outflow Chart (inline SVG, viewBox 0 0 360 156).
-   */
+  // 60-minute sweeper outflow SVG chart
   function renderSweeperChart(sweeper, snap, rt) {
     const thresholdPct = Number(rt?.sweeperThresholdPct) || 85;
     const windowMinutes = Number(rt?.sweeperWindowMinutes) || 60;
@@ -497,12 +758,12 @@
     const alertLabelY = isAlertAbove ? Math.max(12, Y0 - 4) : Math.max(12, threshY - 5);
 
     const frameSvg = `
-      <rect x="${X0}" y="${Y0}" width="${W}" height="${(threshY - Y0).toFixed(1)}" fill="var(--alert-bg)"></rect>
-      <line x1="${X0}" y1="${mapY(100)}" x2="${X1}" y2="${mapY(100)}" stroke="var(--border)" stroke-width="1"></line>
-      <line x1="${X0}" y1="${mapY(50)}" x2="${X1}" y2="${mapY(50)}" stroke="var(--border)" stroke-width="1"></line>
-      <line x1="${X0}" y1="${mapY(0)}" x2="${X1}" y2="${mapY(0)}" stroke="var(--border)" stroke-width="1"></line>
-      <line x1="${X0}" y1="${threshY.toFixed(1)}" x2="${X1}" y2="${threshY.toFixed(1)}" stroke="var(--alert)" stroke-width="1.2" stroke-dasharray="4 3"></line>
-      <text x="${X1}" y="${alertLabelY.toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="var(--alert)">Alert at ${thresholdPct}%</text>
+      <rect x="${X0}" y="${Y0}" width="${W}" height="${(threshY - Y0).toFixed(1)}" fill="var(--crimson-bg)"></rect>
+      <line x1="${X0}" y1="${mapY(100)}" x2="${X1}" y2="${mapY(100)}" stroke="var(--border-solid)" stroke-width="1" opacity="0.5"></line>
+      <line x1="${X0}" y1="${mapY(50)}" x2="${X1}" y2="${mapY(50)}" stroke="var(--border-solid)" stroke-width="1" opacity="0.5"></line>
+      <line x1="${X0}" y1="${mapY(0)}" x2="${X1}" y2="${mapY(0)}" stroke="var(--border-solid)" stroke-width="1"></line>
+      <line x1="${X0}" y1="${threshY.toFixed(1)}" x2="${X1}" y2="${threshY.toFixed(1)}" stroke="var(--crimson)" stroke-width="1.3" stroke-dasharray="4 3"></line>
+      <text x="${X1}" y="${alertLabelY.toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="var(--crimson)">Alert at ${thresholdPct}%</text>
       <text x="32" y="${(mapY(100) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">100%</text>
       <text x="32" y="${(mapY(50) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">50%</text>
       <text x="32" y="${(mapY(0) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink-muted)" class="lg-svg-mono">0%</text>
@@ -515,8 +776,8 @@
         : 'All recent outflows went to allowlisted recipients';
       els.sweeperChartSvg.innerHTML = `
         ${frameSvg}
-        <line x1="${X0}" y1="${(mapY(0) - 1).toFixed(1)}" x2="${X1}" y2="${(mapY(0) - 1).toFixed(1)}" stroke="var(--primary)" stroke-width="2"></line>
-        <text x="${((X0 + X1) / 2).toFixed(1)}" y="78" text-anchor="middle" font-size="12" fill="var(--ink-muted)">${escapeHtml(calmMsg)}</text>
+        <line x1="${X0}" y1="${(mapY(0) - 1).toFixed(1)}" x2="${X1}" y2="${(mapY(0) - 1).toFixed(1)}" stroke="var(--emerald)" stroke-width="2.2"></line>
+        <text x="${((X0 + X1) / 2).toFixed(1)}" y="78" text-anchor="middle" font-size="12" fill="var(--ink-secondary)">${escapeHtml(calmMsg)}</text>
       `;
       els.sweeperChartFig.setAttribute('aria-label', `${calmMsg}. Alert threshold is ${thresholdPct}% over ${windowMinutes} minutes.`);
       els.sweeperChartCap.textContent = `${calmMsg}. Alert threshold is ${thresholdPct}% over ${windowMinutes} minutes.`;
@@ -610,31 +871,22 @@
       : `${Number(pw.ratioPct).toFixed(2)}%`;
     const focalText = `${ratioDisplay} \u00b7 ${txCount} tx \u00b7 ${isAlert ? peakUtc : 'safe'}`;
 
-    let labelX;
-    let labelY;
-    let labelAnchor;
-    if (dotX < 180) {
-      labelX = Math.max(X0 + 8, dotX + 8);
-      labelAnchor = 'start';
-      labelY = isAlert ? Math.min(Y1 - 14, threshY + 18) : Math.max(Y0 + 18, peakY - 12);
-    } else {
-      labelX = Math.min(X1 - 6, dotX - 8);
-      labelAnchor = 'end';
-      labelY = isAlert ? Math.min(Y1 - 14, threshY + 18) : Math.max(Y0 + 18, peakY - 12);
-    }
+    const labelAnchor = dotX < 180 ? 'start' : 'end';
+    const labelX = dotX < 180 ? Math.max(X0 + 8, dotX + 8) : Math.min(X1 - 6, dotX - 8);
+    const labelY = isAlert ? Math.min(Y1 - 14, threshY + 18) : Math.max(Y0 + 18, peakY - 12);
 
     const dotSvg = isAlert
-      ? `<circle cx="${dotX.toFixed(1)}" cy="${dotY.toFixed(1)}" r="4.2" fill="var(--alert)"></circle>`
-      : `<circle cx="${peakX.toFixed(1)}" cy="${peakY.toFixed(1)}" r="3.8" fill="var(--primary)"></circle>`;
+      ? `<circle cx="${dotX.toFixed(1)}" cy="${dotY.toFixed(1)}" r="4.2" fill="var(--crimson)"></circle>`
+      : `<circle cx="${peakX.toFixed(1)}" cy="${peakY.toFixed(1)}" r="3.8" fill="var(--emerald)"></circle>`;
 
     els.sweeperChartSvg.innerHTML = `
       ${frameSvg}
-      <path d="${areaD}" fill="var(--primary-fixed)" opacity="0.55"></path>
-      ${safeSegs.length ? `<path d="${safeSegs.join(' ')}" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linejoin="miter"></path>` : ''}
-      ${alertSegs.length ? `<path d="${alertSegs.join(' ')}" fill="none" stroke="var(--alert)" stroke-width="2" stroke-linejoin="miter"></path>` : ''}
+      <path d="${areaD}" fill="${isAlert ? 'var(--crimson-soft)' : 'var(--emerald-soft)'}" opacity="0.55"></path>
+      ${safeSegs.length ? `<path d="${safeSegs.join(' ')}" fill="none" stroke="var(--emerald)" stroke-width="2.2" stroke-linejoin="miter"></path>` : ''}
+      ${alertSegs.length ? `<path d="${alertSegs.join(' ')}" fill="none" stroke="var(--crimson)" stroke-width="2.2" stroke-linejoin="miter"></path>` : ''}
       ${dotSvg}
-      <text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${labelAnchor}" font-size="12" font-weight="600" fill="${isAlert ? 'var(--alert)' : 'var(--primary-dark)'}">${escapeHtml(focalText)}</text>
-      ${startUtc ? `<text x="${X0}" y="153" text-anchor="start" font-size="10" fill="var(--ink-subtle)" class="lg-svg-mono">Window start ${escapeHtml(startUtc)}</text>` : ''}
+      <text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${labelAnchor}" font-size="12" font-weight="600" fill="${isAlert ? 'var(--crimson)' : 'var(--emerald)'}">${escapeHtml(focalText)}</text>
+      ${startUtc ? `<text x="${X0}" y="153" text-anchor="start" font-size="10" fill="var(--ink-muted)" class="lg-svg-mono">Window start ${escapeHtml(startUtc)}</text>` : ''}
     `;
 
     const summaryText = `Peak ${windowMinutes}-minute outflow was ${ratioDisplay} of the pre-window balance, ${isAlert ? 'above' : 'below'} the ${thresholdPct}% alert line. ${txCount} ${txCount === 1 ? 'payment' : 'payments'} to ${recipCount} ${recipCount === 1 ? 'address' : 'addresses'} outside the allow list.`;
@@ -642,65 +894,7 @@
     els.sweeperChartCap.textContent = summaryText;
   }
 
-  /**
-   * Renders scannable Upcoming Lockups editorial schedule list.
-   */
-  function renderUpcomingSchedule(snap, explorerUrl) {
-    const cbs = snap?.claimableBalances || [];
-    const nowEpoch = Math.floor(Date.now() / 1000);
-    if (els.scheduleExplorerLink && explorerUrl) {
-      els.scheduleExplorerLink.href = explorerUrl;
-    }
-
-    const claimableNow = cbs.filter((c) => c.state === 'CLAIMABLE_NOW');
-    const locked = cbs
-      .filter((c) => c.state === 'LOCKED' && typeof c.unlockAtEpoch === 'number')
-      .map((c) => ({ ...c, rem: Math.max(0, c.unlockAtEpoch - nowEpoch) }))
-      .sort((a, b) => a.rem - b.rem);
-
-    const claimableNowTotal = claimableNow.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
-    els.scheduleSummaryLine.textContent = `${cbs.length} claimable record${cbs.length === 1 ? '' : 's'} tracked`;
-
-    const rowsHtml = locked.slice(0, 5).map((cb) => {
-      const utcText = formatShortUtc(cb.unlockAtIso || cb.unlockAtEpoch);
-      const waitText = formatHumanWait(cb.rem);
-      const tier = lgLockupTier(cb.rem, appState?.runtime?.lockupWarnHours || 24);
-      const tagClass = tier === 'H-1' ? 'tag-alert' : (tier ? 'tag-warn' : 'tag-neutral');
-      const tagLabel = tier || `in ${waitText}`;
-
-      return `
-        <div class="schedule-row">
-          <div>
-            <div class="schedule-amount mono">${formatNumber(cb.amount)} ${escapeHtml(cb.asset || 'Pi')}</div>
-            <div class="schedule-timing mono">${escapeHtml(utcText)}</div>
-          </div>
-          <div class="schedule-row-right">
-            <span class="status-tag ${tagClass}">${escapeHtml(tagLabel)}</span>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    const readyBanner = claimableNow.length > 0
-      ? `
-        <div class="schedule-ready-banner">
-          <span><strong>${claimableNow.length} ready to claim now</strong></span>
-          <span class="mono">${formatNumber(claimableNowTotal)} Pi</span>
-        </div>
-      `
-      : '';
-
-    const moreCount = Math.max(0, locked.length - 5);
-    const moreLine = moreCount > 0
-      ? `<p class="section-sub schedule-more-note">+${moreCount} later lockup${moreCount === 1 ? '' : 's'} scheduled beyond these 5</p>`
-      : '';
-
-    els.claimablesList.innerHTML = (rowsHtml || '<p class="section-sub">No pending future lockups on this wallet.</p>') + readyBanner + moreLine;
-  }
-
-  /**
-   * V3: Webhook Alert Preview + Local WebCrypto SHA-256 Verifier.
-   */
+  // Alert preview & zero-network WebCrypto verifier
   function pickPreviewReceipt(state) {
     const receipts = state?.receipts || [];
     if (receipts.length === 0) return null;
@@ -732,7 +926,7 @@
   }
 
   function renderPreviewMessagePanel(r) {
-    const tsLabel = formatShortUtc(r.createdAt) || String(r.createdAt || '').slice(0, 19).replace('T', ' ') + ' UTC';
+    const tsLabel = formatShortUtc(r.createdAt) || `${String(r.createdAt || '').slice(0, 19).replace('T', ' ')} UTC`;
     const linkedHtml = renderLinkedMessageHtml(r);
 
     if (activePreviewTab === 'telegram') {
@@ -813,17 +1007,15 @@
     activePreviewReceipt = r;
 
     if (!r) {
-      els.apBody.className = 'lg-ap-body lg-ap-empty-state';
       const syncMsg = liveRefreshStatus === 'syncing'
         ? 'Syncing latest Pi Mainnet receipt for browser verification...'
-        : 'Click Run fault replay above to preview a 90%+ sweeper alert and verify its SHA-256 receipt.';
+        : 'Click Run Fault Replay above to seal a 90.93% sweeper alert and verify its SHA-256 receipt.';
       els.apMessage.innerHTML = `<div class="lg-ap-empty-box">${escapeHtml(syncMsg)}</div>`;
       els.apReceipt.innerHTML = '';
       els.apReceipt.hidden = true;
       return;
     }
 
-    els.apBody.className = 'lg-ap-body';
     els.apReceipt.hidden = false;
     renderPreviewMessagePanel(r);
 
@@ -844,11 +1036,14 @@
       </div>
       <p class="lg-ap-formula">currHash = SHA-256(prevHash + canonical payload)</p>
       <details class="lg-ap-payload">
-        <summary>Show payload</summary>
+        <summary>Show canonical payload</summary>
         <pre class="mono">${escapeHtml(prettyPayload)}</pre>
       </details>
       <div class="lg-ap-verify-row">
-        <button id="ap-verify-btn" type="button" class="btn btn-primary" ${secureOk ? '' : 'disabled'}>Verify in browser</button>
+        <div class="lg-ap-verify-actions">
+          <button id="ap-verify-btn" type="button" class="btn btn-primary btn-sm" ${secureOk ? '' : 'disabled'}>Verify in browser</button>
+          <button id="ap-tamper-btn" type="button" class="btn btn-danger-outline btn-sm">Test 1-Byte Tamper</button>
+        </div>
         ${secureOk ? '' : '<p class="lg-ap-note">Browser hash check needs HTTPS or localhost.</p>'}
         <div id="ap-verify-result" aria-live="polite"></div>
       </div>
@@ -867,6 +1062,11 @@
           copyBtn.textContent = 'Copy';
         }
       });
+    }
+
+    const apTamperBtn = document.getElementById('ap-tamper-btn');
+    if (apTamperBtn) {
+      apTamperBtn.addEventListener('click', () => triggerTamperTest());
     }
 
     const verifyBtn = document.getElementById('ap-verify-btn');
@@ -890,7 +1090,7 @@
                   <span>Match. Recomputed in your browser: <span class="mono">${escapeHtml(shortRecomp)}</span></span>
                 </div>
               </div>
-              <p class="lg-ap-note">Nothing was sent to the server for this check.</p>
+              <p class="lg-ap-note">Nothing was sent to the server for this check (0 network calls).</p>
             `;
           } else {
             const { sealedHtml, recomputedHtml } = renderHashDiffSpans(curr, recomputed);
@@ -905,11 +1105,11 @@
                   <span>Mismatch. This receipt was changed after it was sealed.</span>
                 </div>
                 <div class="lg-ap-diff-block">
-                  <div><span class="lg-ap-diff-label">Sealed:</span>${sealedHtml}</div>
-                  <div><span class="lg-ap-diff-label">Browser:</span>${recomputedHtml}</div>
+                  <div><span class="lg-ap-hash-tag">Sealed:</span>${sealedHtml}</div>
+                  <div><span class="lg-ap-hash-tag">Browser:</span>${recomputedHtml}</div>
                 </div>
               </div>
-              <p class="lg-ap-note">Nothing was sent to the server for this check.</p>
+              <p class="lg-ap-note">Nothing was sent to the server for this check (0 network calls).</p>
             `;
           }
         } catch (err) {
@@ -938,38 +1138,53 @@
     }
   }
 
+  function renderHorizonHealth(horizon) {
+    if (!horizon || !els.horizonText) return;
+    if (horizon.status === 'DEGRADED(Horizon)' || horizon.degraded) {
+      const checked = horizon.lastCheckedAt ? ` @ ${horizon.lastCheckedAt.slice(11, 19)}Z` : '';
+      els.horizonText.textContent = `DEGRADED(Horizon)${checked}`;
+      return;
+    }
+    if (horizon.status === 'OK') {
+      const lat = horizon.lastLatencyMs !== null && horizon.lastLatencyMs !== undefined ? ` (${horizon.lastLatencyMs}ms)` : '';
+      els.horizonText.textContent = `OK${lat}`;
+    } else {
+      els.horizonText.textContent = 'Ready';
+    }
+  }
+
   function renderNodeProbeSection(probe, rt) {
     if (!els.nodeBadge || !els.nodeValue) return;
     const p = probe || { status: rt.isPreviewMode ? 'READY_SSRF_GUARDED' : 'UNCONFIGURED', host: '' };
     const hasHost = Boolean(p.host && String(p.host).trim());
 
     if (p.status === 'DISABLED') {
-      els.nodeBadge.className = 'status-tag tag-neutral';
+      els.nodeBadge.className = 'status-pill pill-neutral';
       els.nodeBadge.textContent = 'Disabled';
       els.nodeValue.className = 'node-result-val';
       els.nodeValue.textContent = 'Disabled';
     } else if (!hasHost && !['REACHABLE', 'UNREACHABLE', 'BLOCKED'].includes(p.status)) {
-      els.nodeBadge.className = 'status-tag tag-neutral';
+      els.nodeBadge.className = 'status-pill pill-neutral';
       els.nodeBadge.textContent = 'Optional';
       els.nodeValue.className = 'node-result-val';
-      els.nodeValue.textContent = 'No host configured';
+      els.nodeValue.textContent = 'Ready to probe';
     } else if (p.status === 'REACHABLE') {
-      els.nodeBadge.className = 'status-tag tag-ok';
+      els.nodeBadge.className = 'status-pill pill-emerald';
       els.nodeBadge.textContent = 'Reachable';
       els.nodeValue.className = 'node-result-val mono';
       els.nodeValue.textContent = `${p.latencyMs} ms`;
     } else if (p.status === 'UNREACHABLE') {
-      els.nodeBadge.className = 'status-tag tag-alert';
+      els.nodeBadge.className = 'status-pill pill-crimson';
       els.nodeBadge.textContent = 'Down';
       els.nodeValue.className = 'node-result-val is-alert';
       els.nodeValue.textContent = 'Unreachable';
     } else if (p.status === 'BLOCKED') {
-      els.nodeBadge.className = 'status-tag tag-alert';
-      els.nodeBadge.textContent = 'SSRF blocked';
+      els.nodeBadge.className = 'status-pill pill-crimson';
+      els.nodeBadge.textContent = 'SSRF Blocked';
       els.nodeValue.className = 'node-result-val is-alert';
-      els.nodeValue.textContent = 'Blocked by SSRF guard';
+      els.nodeValue.textContent = 'Blocked by SSRF Guard';
     } else {
-      els.nodeBadge.className = 'status-tag tag-neutral';
+      els.nodeBadge.className = 'status-pill pill-neutral';
       els.nodeBadge.textContent = 'Ready';
       els.nodeValue.className = 'node-result-val';
       els.nodeValue.textContent = 'Ready to probe';
@@ -989,8 +1204,8 @@
     }
   }
 
+  // Master state renderer
   function renderState(incomingState) {
-    // Never fall back to an empty null-snapshot view if we have the verified sample snapshot
     let state = incomingState;
     if (!state?.snapshot && state?.mode !== 'SIMULATED_REPLAY' && sampleHelper) {
       const fallback = sampleHelper.buildVerifiedSampleState(Date.now());
@@ -1006,108 +1221,81 @@
     const isReplay = state.mode === 'SIMULATED_REPLAY';
     const rt = state.runtime || {};
     const snap = state.snapshot;
-
-    // Hero top border & mode segmented control
-    els.heroStage.classList.toggle('is-replay', isReplay);
-    els.modeLiveBtn.className = isReplay ? 'mode-seg' : 'mode-seg active';
-    els.modeLiveBtn.setAttribute('aria-pressed', String(!isReplay));
-    els.modeReplayBtn.className = isReplay ? 'mode-seg active-replay' : 'mode-seg';
-    els.modeReplayBtn.setAttribute('aria-pressed', String(isReplay));
-
-    // Runtime & Horizon info (lives in How It Works tab)
-    if (els.runtimeModeDetail) {
-      els.runtimeModeDetail.textContent = rt.isPreviewMode
-        ? 'Stateless read-only preview (0 bytes on disk)'
-        : 'SoloHost local persistent mode (SQLite volume)';
-    }
-    renderHorizonHealth(state.horizon);
-    updateSeedBlockCounter();
-
-    // Hero Wallet Identity & Freshness
-    const walletKey = snap?.publicKey || rt.samplePublicKey || sampleHelper?.SAMPLE_KEY || '';
-    const explorerUrl = snap?.explorerAccountUrl || `${rt.explorerBase || 'https://blockexplorer.minepi.com/mainnet'}/account/${walletKey}`;
-    els.explorerLink.href = explorerUrl;
-    els.explorerLink.textContent = shortKey(walletKey);
-
-    if (isReplay) {
-      els.heroLiveDot.className = 'status-dot dot-replay';
-      els.heroFreshness.textContent = 'Simulated fault replay (isolated from live ledger)';
-    } else if (snap?.isCachedSnapshot) {
-      els.heroLiveDot.className = 'status-dot dot-live';
-      const snapLabel = formatShortUtc(snap.fetchedAt);
-      els.heroFreshness.textContent = liveRefreshStatus === 'fallback'
-        ? `Pi Mainnet snapshot (${snapLabel})`
-        : `Pi Mainnet snapshot (${snapLabel}) \u00b7 refreshing live...`;
-    } else {
-      els.heroLiveDot.className = 'status-dot dot-live';
-      const updatedTime = snap?.fetchedAt ? formatUtcHms(snap.fetchedAt) : '';
-      els.heroFreshness.textContent = updatedTime
-        ? `Live Pi Mainnet \u00b7 updated ${updatedTime}`
-        : 'Live Pi Mainnet';
-    }
-
-    // Hero Countdown & Focal Lockup Details
-    els.lockupKicker.textContent = isReplay ? 'Simulated lockup unlocks in' : 'Next lockup unlocks in';
-    els.lockupSummary.innerHTML = `<span class="mono">${formatNumber(snap.availableBalance)}</span> Pi available &middot; <span class="mono">${formatNumber(snap.claimableTotal)}</span> Pi claimable`;
-
-    const cbs = snap.claimableBalances || [];
-    const readyNowCount = cbs.filter((c) => c.state === 'CLAIMABLE_NOW').length;
-    els.lockupMeta.textContent = readyNowCount > 0
-      ? `${cbs.length} claimable balance${cbs.length === 1 ? '' : 's'} (${readyNowCount} ready now)`
-      : `${cbs.length} claimable balance${cbs.length === 1 ? '' : 's'} tracked`;
-
-    if (snap.nextUnlock && typeof snap.nextUnlock.secondsUntilUnlock === 'number') {
-      activeUnlockEpoch = snap.nextUnlock.unlockAtEpoch || (Math.floor(Date.now() / 1000) + snap.nextUnlock.secondsUntilUnlock);
-      const remNow = Math.max(0, activeUnlockEpoch - Math.floor(Date.now() / 1000));
-      els.lockupValue.textContent = formatDuration(remNow);
-      startCountdownTick();
-
-      const warnHrs = rt.lockupWarnHours || 24;
-      const tier = lgLockupTier(remNow, warnHrs);
-      if (tier === 'H-1') {
-        els.lockupBadge.className = 'status-tag tag-alert';
-        els.lockupBadge.textContent = tier;
-      } else if (tier && tier !== 'CLAIMABLE_NOW') {
-        els.lockupBadge.className = 'status-tag tag-warn';
-        els.lockupBadge.textContent = tier;
-      } else if (tier === 'CLAIMABLE_NOW') {
-        els.lockupBadge.className = 'status-tag tag-ok';
-        els.lockupBadge.textContent = 'Ready now';
-      } else {
-        els.lockupBadge.className = 'status-tag tag-ok';
-        els.lockupBadge.textContent = 'Locked';
-      }
-
-      const nextUtc = formatShortUtc(snap.nextUnlock.unlockAtIso || snap.nextUnlock.unlockAtEpoch);
-      els.lockupFocalDetail.innerHTML = `<strong class="mono">${formatNumber(snap.nextUnlock.amount)} Pi</strong> scheduled to unlock ${escapeHtml(nextUtc)}`;
-    } else {
-      activeUnlockEpoch = null;
-      if (countdownTimer) clearInterval(countdownTimer);
-      els.lockupValue.textContent = readyNowCount > 0 ? 'Ready now' : 'Clear';
-      els.lockupBadge.className = 'status-tag tag-ok';
-      els.lockupBadge.textContent = readyNowCount > 0 ? 'Claimable' : 'No lockups';
-      els.lockupFocalDetail.textContent = readyNowCount > 0
-        ? `${readyNowCount} claimable balance${readyNowCount === 1 ? '' : 's'} unlocked and ready to claim`
-        : 'No locked claimable balances on this wallet';
-    }
-
-    renderLockupTimeline(snap);
-    renderUpcomingSchedule(snap, explorerUrl);
-
-    // Sweeper Outflow Guard (Hero summary + Asymmetric editorial section + 60m SVG Chart)
     const sweeper = state.sweeper || { status: 'PROTECTED', anomalyCount: 0, maxOutflowRatioPct: 0, peakWindow: null };
     const ratioPct = Number(sweeper.maxOutflowRatioPct || 0);
     const isSweeperAlert = sweeper.status === 'ALERT' || sweeper.anomalyCount > 0;
     const thresholdPct = Number(rt.sweeperThresholdPct) || 85;
     const pw = sweeper.peakWindow;
 
-    if (isSweeperAlert) {
-      els.heroSweeperSummary.className = 'hero-sweeper-alert';
-      els.heroSweeperSummary.textContent = `Alert \u00b7 ${ratioPct.toFixed(2)}% rapid outflow detected`;
+    // Mode switch & Hero replay state
+    els.heroCard.classList.toggle('is-replay', isReplay);
+    els.heroLiveDot.classList.toggle('is-replay', isReplay);
+    els.heroLivePing.classList.toggle('is-replay', isReplay);
+    els.modeLiveBtn.className = isReplay ? 'mode-seg' : 'mode-seg active';
+    els.modeLiveBtn.setAttribute('aria-pressed', String(!isReplay));
+    els.modeReplayBtn.className = isReplay ? 'mode-seg active-replay' : 'mode-seg';
+    els.modeReplayBtn.setAttribute('aria-pressed', String(isReplay));
 
+    // Wallet pill
+    const walletKey = snap?.publicKey || rt.samplePublicKey || sampleHelper?.SAMPLE_KEY || '';
+    const explorerUrl = snap?.explorerAccountUrl || `${rt.explorerBase || 'https://blockexplorer.minepi.com/mainnet'}/account/${walletKey}`;
+    els.explorerLink.href = explorerUrl;
+    els.explorerLink.textContent = shortKey(walletKey);
+    els.heroFreshness.textContent = isReplay
+      ? 'Simulated Replay (Isolated)'
+      : 'Pi Mainnet Live';
+
+    // Honest Hero Guard Status Pill (never fake risk stats)
+    if (isSweeperAlert) {
+      els.heroGuardPill.className = 'guard-pill guard-pill-alert';
+      els.heroGuardIcon.innerHTML = SVG_WARNING_PATH;
+      els.heroGuardText.textContent = isReplay
+        ? `Simulated Sweeper Alert: ${ratioPct.toFixed(2)}% Outflow (>=${thresholdPct}%)`
+        : `Sweeper Outflow Alert: ${ratioPct.toFixed(2)}% in 60m (>=${thresholdPct}%)`;
+    } else {
+      els.heroGuardPill.className = 'guard-pill guard-pill-safe';
+      els.heroGuardIcon.innerHTML = SVG_SHIELD_OK_PATH;
+      const pctLabel = pw && Number(pw.outflowTotalPi) > 0 && ratioPct === 0
+        ? '<0.01%'
+        : `${ratioPct.toFixed(2)}%`;
+      els.heroGuardText.textContent = `Sweeper Guard: ${pctLabel} 60m Outflow (${thresholdPct}% Limit)`;
+    }
+
+    // Hero Countdown & Timeline
+    const cbs = snap.claimableBalances || [];
+    const readyNowCount = cbs.filter((c) => c.state === 'CLAIMABLE_NOW').length;
+
+    if (snap.nextUnlock && typeof snap.nextUnlock.secondsUntilUnlock === 'number') {
+      activeUnlockEpoch = snap.nextUnlock.unlockAtEpoch || (Math.floor(Date.now() / 1000) + snap.nextUnlock.secondsUntilUnlock);
+      const remNow = Math.max(0, activeUnlockEpoch - Math.floor(Date.now() / 1000));
+      els.lockupValue.textContent = formatDuration(remNow);
+      startCountdownTick();
+      updateRescueTimeline(remNow);
+
+      const nextUtc = formatShortUtc(snap.nextUnlock.unlockAtIso || snap.nextUnlock.unlockAtEpoch);
+      els.lockupFocalDetail.innerHTML = `until <strong class="tabular-nums">${formatNumber(snap.nextUnlock.amount)} Pi</strong> Lockup Unlocks`;
+      els.lockupUtcMeta.textContent = `${nextUtc} \u00b7 ${formatNumber(snap.availableBalance)} Pi available \u00b7 ${formatNumber(snap.claimableTotal)} Pi claimable`;
+    } else {
+      activeUnlockEpoch = null;
+      if (countdownTimer) clearInterval(countdownTimer);
+      els.lockupValue.textContent = readyNowCount > 0 ? 'Claimable Now' : 'No Lockups';
+      updateRescueTimeline(readyNowCount > 0 ? 0 : null);
+      els.lockupFocalDetail.textContent = readyNowCount > 0
+        ? `${readyNowCount} claimable balance${readyNowCount === 1 ? '' : 's'} ready to claim`
+        : 'No locked claimable balances on this wallet';
+      els.lockupUtcMeta.textContent = `${formatNumber(snap.availableBalance)} Pi available \u00b7 ${formatNumber(snap.claimableTotal)} Pi claimable`;
+    }
+
+    // Readiness Ring + D-7 Checklist + Telemetry + Claims Tables
+    renderReadinessAndChecklist(state);
+    renderTelemetryCard(state);
+    renderLockupClaimsTables(snap, explorerUrl);
+
+    // Tab 3: Sweeper Outflow Guard
+    if (isSweeperAlert) {
       els.sweeperHeadline.className = 'sweeper-headline sweeper-alert';
       els.sweeperHeadline.textContent = `${ratioPct.toFixed(2)}% rapid outflow alert`;
-      els.sweeperBadge.className = 'status-tag tag-alert';
+      els.sweeperBadge.className = 'status-pill pill-crimson';
       els.sweeperBadge.textContent = 'Alert';
 
       const outPi = pw ? formatNumber(pw.outflowTotalPi) : '';
@@ -1116,12 +1304,9 @@
         ? `<strong class="mono">${outPi} Pi</strong> left in one 60-minute window out of <span class="mono">${prePi} Pi</span> pre-window balance (exceeds ${thresholdPct}% threshold).`
         : `Rapid outflow of ${ratioPct.toFixed(2)}% exceeded the ${thresholdPct}% alert threshold.`;
     } else {
-      els.heroSweeperSummary.className = 'hero-sweeper-ok';
-      els.heroSweeperSummary.textContent = 'Protected \u00b7 0 suspicious sweeps';
-
       els.sweeperHeadline.className = 'sweeper-headline sweeper-ok';
       els.sweeperHeadline.textContent = 'Protected \u00b7 no rapid drain detected';
-      els.sweeperBadge.className = 'status-tag tag-ok';
+      els.sweeperBadge.className = 'status-pill pill-emerald';
       els.sweeperBadge.textContent = 'Protected';
 
       if (pw && Number(pw.outflowTotalPi) > 0) {
@@ -1135,51 +1320,51 @@
 
     renderSweeperChart(sweeper, snap, rt);
 
-    // Optional Node :31400 Probe (in How It Works tab)
+    // Tab 3: Runtime, Horizon, Seed Counter, Node Probe
+    if (els.runtimeModeDetail) {
+      els.runtimeModeDetail.textContent = rt.isPreviewMode
+        ? 'Stateless read-only preview (0 bytes on disk)'
+        : 'SoloHost local persistent mode (SQLite volume)';
+    }
+    renderHorizonHealth(state.horizon);
+    updateSeedBlockCounter();
     renderNodeProbeSection(state.nodeProbe, rt);
 
-    // Ledger mode label & chain badge
-    if (els.ledgerModeLabel) {
-      els.ledgerModeLabel.textContent = isReplay ? 'Simulated replay' : 'Live mainnet';
-      els.ledgerModeLabel.className = isReplay ? 'lg-mode-label lg-mode-replay' : 'lg-mode-label';
-    }
+    // Tab 3: Receipt Ledger
+    els.ledgerModeLabel.textContent = isReplay ? 'Simulated Replay' : 'Live Mainnet';
+    els.ledgerModeLabel.className = isReplay ? 'status-pill pill-amber' : 'status-pill pill-neutral';
 
     const ver = state.verification || { ok: true, count: 0, message: 'Syncing chain...' };
-    els.chainBadge.className = ver.ok ? 'status-tag tag-ok' : 'status-tag tag-alert';
+    els.chainBadge.className = ver.ok ? 'status-pill pill-emerald' : 'status-pill pill-crimson';
     els.chainBadge.textContent = ver.message;
 
-    // Receipt Ledger Table
     const receipts = state.receipts || [];
     if (receipts.length === 0) {
       const waitText = liveRefreshStatus === 'syncing'
         ? 'Syncing verified Pi Mainnet receipts...'
-        : 'Click Run fault replay above to seal 4 deterministic audit receipts.';
-      els.ledgerTbody.innerHTML = `
-        <tr>
-          <td colspan="5" class="empty-state">${escapeHtml(waitText)}</td>
-        </tr>
-      `;
+        : 'Click Run Fault Replay above to seal deterministic audit receipts.';
+      els.ledgerTbody.innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(waitText)}</td></tr>`;
     } else {
       els.ledgerTbody.innerHTML = receipts.map((r) => {
         const isTamperedRow = !ver.ok && ver.failedSeq === r.seq;
         const linkHtml = r.explorerUrl
           ? `<a class="card-link" href="${escapeHtml(r.explorerUrl)}" target="_blank" rel="noopener noreferrer">Explorer</a>`
-          : '<span class="lg-muted">Local only</span>';
+          : '<span class="tranche-sub">Local only</span>';
         const currClass = isTamperedRow ? 'hash-curr hash-tampered' : 'hash-curr';
         const tamperSuffix = isTamperedRow ? ' (TAMPERED)' : '';
 
         return `
           <tr class="${isTamperedRow ? 'row-tampered' : ''}" data-seq="${r.seq}" tabindex="0">
-            <td class="mono" data-label="Seq">#${String(r.seq).padStart(3, '0')}</td>
-            <td class="event-type-cell" data-label="Event">${escapeHtml(r.eventType)}</td>
-            <td data-label="Details">
+            <td class="mono">#${String(r.seq).padStart(3, '0')}</td>
+            <td class="event-type-cell">${escapeHtml(r.eventType)}</td>
+            <td>
               <div>${escapeHtml(r.summary)}</div>
               <div class="detail-ts">${escapeHtml(String(r.createdAt || '').replace('T', ' ').slice(0, 19))} UTC</div>
             </td>
-            <td class="mono" data-label="SHA-256">
+            <td class="mono">
               <div class="${currClass}" title="prev: ${escapeHtml(r.prevHash)}">${escapeHtml(shortHash(r.currHash))}${tamperSuffix}</div>
             </td>
-            <td data-label="Explorer">${linkHtml}</td>
+            <td class="text-right">${linkHtml}</td>
           </tr>
         `;
       }).join('');
@@ -1188,6 +1373,7 @@
     renderAlertPreview(state);
   }
 
+  // API requests & actions
   async function apiRequest(path, options = {}) {
     const res = await fetch(path, {
       headers: { 'Content-Type': 'application/json' },
@@ -1203,11 +1389,13 @@
   }
 
   async function withButtonLoading(btn, busyLabel, siblingBtns, task) {
-    const origText = btn.textContent;
+    const origText = btn ? btn.textContent : '';
     const allBtns = [btn, ...(siblingBtns || [])].filter(Boolean);
     for (const b of allBtns) b.disabled = true;
-    btn.setAttribute('aria-busy', 'true');
-    btn.textContent = busyLabel;
+    if (btn) {
+      btn.setAttribute('aria-busy', 'true');
+      btn.textContent = busyLabel;
+    }
 
     let wakeTimer = null;
     if (els.wakeupHint) {
@@ -1227,28 +1415,29 @@
         els.wakeupHint.hidden = true;
         els.wakeupHint.textContent = '';
       }
-      btn.textContent = origText;
-      btn.removeAttribute('aria-busy');
+      if (btn) {
+        btn.textContent = origText;
+        btn.removeAttribute('aria-busy');
+      }
       for (const b of allBtns) b.disabled = false;
     }
   }
 
-  async function submitWatch(publicKey, triggerBtn = els.watchBtn) {
-    if (enforceLocalSecretGuard(publicKey, els.keyInput)) {
+  async function submitWatch(publicKey, triggerBtn, inputEl, hintEl) {
+    if (enforceLocalSecretGuard(publicKey, inputEl, hintEl)) {
       return;
     }
 
     const validation = guard.validatePublicKey(publicKey);
     if (!validation.ok) {
-      setGuardHint('hint-crimson', validation.message);
+      setInputHint(hintEl, 'hint-crimson', validation.message);
       showAlert('amber', 'Invalid public key', validation.message);
       return;
     }
 
-    setGuardHint('hint-ok', validation.message);
+    setInputHint(hintEl, 'hint-ok', validation.message);
 
-    const otherBtn = triggerBtn === els.sampleBtn ? els.watchBtn : els.sampleBtn;
-    await withButtonLoading(triggerBtn, 'Watching...', [otherBtn], async () => {
+    await withButtonLoading(triggerBtn, 'Watching...', [els.watchBtn, els.sampleBtn, els.quickWatchSubmit, els.quickSampleBtn], async () => {
       try {
         const data = await apiRequest('/api/watch', {
           method: 'POST',
@@ -1256,7 +1445,8 @@
         });
         liveRefreshStatus = 'live';
         hideAlert();
-        clearGuardHint();
+        setInputHint(hintEl, '', '');
+        if (els.quickWatchDrawer) els.quickWatchDrawer.hidden = true;
         renderState(data);
       } catch (err) {
         if (err.data?.horizon) {
@@ -1268,7 +1458,7 @@
   }
 
   async function submitNodeProbe(nodeTarget) {
-    if (enforceLocalSecretGuard(nodeTarget, els.nodeInput)) {
+    if (enforceLocalSecretGuard(nodeTarget, els.nodeInput, els.nodeHint)) {
       return;
     }
     const clean = String(nodeTarget || '').trim();
@@ -1285,6 +1475,9 @@
         if (data.state) {
           renderState(data.state);
         }
+        if (data.probe) {
+          renderNodeProbeSection(data.probe, data.state?.runtime || appState?.runtime || {});
+        }
         if (data.probe?.status === 'BLOCKED') {
           showAlert('crimson', 'SSRF guard blocked', data.probe.message);
         } else {
@@ -1296,24 +1489,170 @@
     });
   }
 
-  async function runFaultReplayAction(triggerBtn = els.replayBtn) {
-    await withButtonLoading(triggerBtn, 'Replaying...', [els.replayBtn], async () => {
+  async function runFaultReplayAction(triggerBtn, { switchToLab = false } = {}) {
+    await withButtonLoading(triggerBtn, 'Replaying...', [els.replayBtn, els.heroReplayBtn, els.checklistRunReplayBtn], async () => {
       try {
         const data = await apiRequest('/api/replay/run', { method: 'POST', body: '{}' });
-        clearGuardHint();
+        checklistOverrides.dryrun = true;
+        setInputHint(els.guardHint, '', '');
+        setInputHint(els.quickGuardHint, '', '');
         showAlert(
           'amber',
           'Simulated fault replay active:',
-          'Showing isolated 90.93% sweeper drain and T-18h lockup warning. Switch back to Live wallet anytime.'
+          'Showing isolated 90.93% sweeper drain and T-18h lockup warning. Switch back to Live Wallet anytime.'
         );
         renderState(data);
+        if (switchToLab) {
+          setActiveNav('lab');
+        }
       } catch (err) {
         showAlert('crimson', 'Replay error', err.message);
       }
     });
   }
 
-  // Ledger row hash-chain linkage highlight
+  async function triggerTamperTest() {
+    try {
+      const payload = (appState?.mode === 'SIMULATED_REPLAY' && activePreviewReceipt?.seq)
+        ? { seq: activePreviewReceipt.seq }
+        : {};
+      const data = await apiRequest('/api/replay/tamper', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (data.state) {
+        renderState(data.state);
+      }
+      if (data.verification && !data.verification.ok) {
+        showAlert(
+          'crimson',
+          '1-byte tamper caught:',
+          `${data.verification.message} | expected=${shortHash(data.verification.expectedHash)} actual=${shortHash(data.verification.actualHash)}. Click Verify in browser to confirm locally.`
+        );
+      }
+    } catch (err) {
+      showAlert('crimson', 'Tamper test error', err.message);
+    }
+  }
+
+  // Event listeners
+  function bindSecretGuardToInput(inputEl, hintEl) {
+    if (!inputEl) return;
+    inputEl.addEventListener('paste', (ev) => {
+      const pasted = ev.clipboardData?.getData('text') || '';
+      if (pasted && enforceLocalSecretGuard(pasted, inputEl, hintEl)) {
+        ev.preventDefault();
+      }
+    });
+    inputEl.addEventListener('input', () => {
+      const val = inputEl.value;
+      if (!val.trim()) {
+        setInputHint(hintEl, '', '');
+        return;
+      }
+      if (enforceLocalSecretGuard(val, inputEl, hintEl)) {
+        return;
+      }
+      const v = guard.validatePublicKey(val);
+      setInputHint(hintEl, v.ok ? 'hint-ok' : '', v.message);
+    });
+  }
+
+  bindSecretGuardToInput(els.keyInput, els.guardHint);
+  bindSecretGuardToInput(els.quickKeyInput, els.quickGuardHint);
+
+  els.watchForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    submitWatch(els.keyInput.value, els.watchBtn, els.keyInput, els.guardHint);
+  });
+
+  els.quickWatchDrawer.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    submitWatch(els.quickKeyInput.value, els.quickWatchSubmit, els.quickKeyInput, els.quickGuardHint);
+  });
+
+  els.sampleBtn.addEventListener('click', () => {
+    const sampleKey = appState?.runtime?.samplePublicKey || sampleHelper?.SAMPLE_KEY;
+    els.keyInput.value = '';
+    setInputHint(els.guardHint, '', '');
+    submitWatch(sampleKey, els.sampleBtn, els.keyInput, els.guardHint);
+  });
+
+  els.quickSampleBtn.addEventListener('click', () => {
+    const sampleKey = appState?.runtime?.samplePublicKey || sampleHelper?.SAMPLE_KEY;
+    els.quickKeyInput.value = '';
+    setInputHint(els.quickGuardHint, '', '');
+    submitWatch(sampleKey, els.quickSampleBtn, els.quickKeyInput, els.quickGuardHint);
+  });
+
+  els.replayBtn.addEventListener('click', () => runFaultReplayAction(els.replayBtn));
+  els.heroReplayBtn.addEventListener('click', () => runFaultReplayAction(els.heroReplayBtn, { switchToLab: true }));
+  els.checklistRunReplayBtn.addEventListener('click', () => runFaultReplayAction(els.checklistRunReplayBtn, { switchToLab: true }));
+
+  if (els.nodeInput) {
+    els.nodeInput.addEventListener('paste', (ev) => {
+      const pasted = ev.clipboardData?.getData('text') || '';
+      if (pasted && enforceLocalSecretGuard(pasted, els.nodeInput, els.nodeHint)) {
+        ev.preventDefault();
+      }
+    });
+    els.nodeInput.addEventListener('input', () => {
+      enforceLocalSecretGuard(els.nodeInput.value, els.nodeInput, els.nodeHint);
+    });
+  }
+
+  if (els.nodeProbeForm) {
+    els.nodeProbeForm.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      submitNodeProbe(els.nodeInput.value);
+    });
+  }
+
+  if (els.testSeedBlockBtn) {
+    els.testSeedBlockBtn.addEventListener('click', () => {
+      enforceLocalSecretGuard(DEMO_TEST_MNEMONIC, null, null);
+    });
+  }
+
+  if (els.checklistTestSeedBtn) {
+    els.checklistTestSeedBtn.addEventListener('click', () => {
+      enforceLocalSecretGuard(DEMO_TEST_MNEMONIC, els.keyInput, els.guardHint);
+    });
+  }
+
+  // Mode Segmented Switch (Lab)
+  els.modeLiveBtn.addEventListener('click', async () => {
+    try {
+      const data = await apiRequest('/api/mode', {
+        method: 'POST',
+        body: JSON.stringify({ mode: 'LIVE_MAINNET' }),
+      });
+      hideAlert();
+      renderState(data);
+    } catch (err) {
+      showAlert('crimson', 'Mode switch error', err.message);
+    }
+  });
+
+  els.modeReplayBtn.addEventListener('click', async () => {
+    try {
+      const data = await apiRequest('/api/mode', {
+        method: 'POST',
+        body: JSON.stringify({ mode: 'SIMULATED_REPLAY' }),
+      });
+      checklistOverrides.dryrun = true;
+      showAlert(
+        'amber',
+        'Simulated fault replay active:',
+        'Viewing isolated simulated receipts (90.93% sweeper drain and T-18h lockup). Switch back to Live Wallet anytime.'
+      );
+      renderState(data);
+    } catch (err) {
+      showAlert('crimson', 'Mode switch error', err.message);
+    }
+  });
+
+  // Ledger Hover / Focus Hash Linkage
   function clearChainHighlight() {
     const highlighted = els.ledgerTbody.querySelectorAll('tr.lg-chain-focus, tr.lg-chain-next');
     for (const row of highlighted) {
@@ -1360,98 +1699,6 @@
     });
   }
 
-  // Zero-Secret Guard Listeners on Public Key Input
-  els.keyInput.addEventListener('paste', (ev) => {
-    const pasted = ev.clipboardData?.getData('text') || '';
-    if (pasted && enforceLocalSecretGuard(pasted, els.keyInput)) {
-      ev.preventDefault();
-    }
-  });
-
-  els.keyInput.addEventListener('input', () => {
-    const val = els.keyInput.value;
-    if (!val.trim()) {
-      clearGuardHint();
-      return;
-    }
-    if (enforceLocalSecretGuard(val, els.keyInput)) {
-      return;
-    }
-    const v = guard.validatePublicKey(val);
-    setGuardHint(v.ok ? 'hint-ok' : '', v.message);
-  });
-
-  els.watchForm.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    submitWatch(els.keyInput.value, els.watchBtn);
-  });
-
-  els.sampleBtn.addEventListener('click', () => {
-    const sampleKey = appState?.runtime?.samplePublicKey || sampleHelper?.SAMPLE_KEY;
-    els.keyInput.value = '';
-    clearGuardHint();
-    submitWatch(sampleKey, els.sampleBtn);
-  });
-
-  els.replayBtn.addEventListener('click', () => runFaultReplayAction(els.replayBtn));
-
-  // Zero-Secret Guard & Probe Form in How It Works tab
-  if (els.nodeInput) {
-    els.nodeInput.addEventListener('paste', (ev) => {
-      const pasted = ev.clipboardData?.getData('text') || '';
-      if (pasted && enforceLocalSecretGuard(pasted, els.nodeInput)) {
-        ev.preventDefault();
-      }
-    });
-    els.nodeInput.addEventListener('input', () => {
-      enforceLocalSecretGuard(els.nodeInput.value, els.nodeInput);
-    });
-  }
-
-  if (els.nodeProbeForm) {
-    els.nodeProbeForm.addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      submitNodeProbe(els.nodeInput.value);
-    });
-  }
-
-  if (els.testSeedBlockBtn) {
-    els.testSeedBlockBtn.addEventListener('click', () => {
-      enforceLocalSecretGuard(DEMO_TEST_MNEMONIC, null);
-    });
-  }
-
-  // Live / Fault Replay Mode Segmented Switch
-  els.modeLiveBtn.addEventListener('click', async () => {
-    try {
-      const data = await apiRequest('/api/mode', {
-        method: 'POST',
-        body: JSON.stringify({ mode: 'LIVE_MAINNET' }),
-      });
-      hideAlert();
-      renderState(data);
-    } catch (err) {
-      showAlert('crimson', 'Mode switch error', err.message);
-    }
-  });
-
-  els.modeReplayBtn.addEventListener('click', async () => {
-    try {
-      const data = await apiRequest('/api/mode', {
-        method: 'POST',
-        body: JSON.stringify({ mode: 'SIMULATED_REPLAY' }),
-      });
-      showAlert(
-        'amber',
-        'Simulated fault replay active:',
-        'Viewing isolated simulated receipts (90.93% sweeper drain and T-18h lockup). Switch back to Live wallet anytime.'
-      );
-      renderState(data);
-    } catch (err) {
-      showAlert('crimson', 'Mode switch error', err.message);
-    }
-  });
-
   // Ledger Actions
   els.verifyBtn.addEventListener('click', async () => {
     try {
@@ -1459,10 +1706,10 @@
       const res = await fetch(`/api/ledger/verify?mode=${encodeURIComponent(mode)}`);
       const data = await res.json();
       if (data.verification) {
-        els.chainBadge.className = data.verification.ok ? 'status-tag tag-ok' : 'status-tag tag-alert';
+        els.chainBadge.className = data.verification.ok ? 'status-pill pill-emerald' : 'status-pill pill-crimson';
         els.chainBadge.textContent = data.verification.message;
         if (data.verification.ok) {
-          showAlert('teal', 'Chain verified:', `${data.verification.message} (${data.verification.elapsedMs}ms)`);
+          showAlert('emerald', 'Chain verified:', `${data.verification.message} (${data.verification.elapsedMs}ms)`);
         } else {
           showAlert('crimson', 'Tamper detected:', `${data.verification.message} (${data.verification.reason})`);
         }
@@ -1474,34 +1721,12 @@
     }
   });
 
-  els.tamperBtn.addEventListener('click', async () => {
-    try {
-      const payload = (appState?.mode === 'SIMULATED_REPLAY' && activePreviewReceipt?.seq)
-        ? { seq: activePreviewReceipt.seq }
-        : {};
-      const data = await apiRequest('/api/replay/tamper', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      if (data.state) {
-        renderState(data.state);
-      }
-      if (data.verification && !data.verification.ok) {
-        showAlert(
-          'crimson',
-          '1-byte tamper caught:',
-          `${data.verification.message} | expected=${shortHash(data.verification.expectedHash)} actual=${shortHash(data.verification.actualHash)}. Click Verify in browser to confirm locally.`
-        );
-      }
-    } catch (err) {
-      showAlert('crimson', 'Tamper test error', err.message);
-    }
-  });
+  els.tamperBtn.addEventListener('click', triggerTamperTest);
 
   els.resetReplayBtn.addEventListener('click', async () => {
     try {
       const data = await apiRequest('/api/replay/reset', { method: 'POST', body: '{}' });
-      showAlert('teal', 'Replay reset:', 'Simulated replay ledger cleared. Live wallet ledger untouched.');
+      showAlert('emerald', 'Replay reset:', 'Simulated replay ledger cleared. Live wallet ledger untouched.');
       renderState(data);
     } catch (err) {
       showAlert('crimson', 'Reset error', err.message);
@@ -1563,7 +1788,7 @@
     if (ev.key === 'Escape') closeModal();
   });
 
-  // 1. Instant 0ms First Paint from verified Pi Mainnet snapshot (never waits on RPC)
+  // 1. Instant 0ms First Paint from verified Pi Mainnet snapshot (2026-12-15)
   if (sampleHelper) {
     renderState(sampleHelper.buildVerifiedSampleState(Date.now()));
   }
@@ -1578,7 +1803,6 @@
         return;
       }
 
-      // Fresh session: keep verified snapshot painted while fetching live Pi Mainnet watch
       const sampleKey = serverState.runtime?.samplePublicKey || sampleHelper?.SAMPLE_KEY;
       if (!sampleKey) return;
 

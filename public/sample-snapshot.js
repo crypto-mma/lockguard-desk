@@ -1,12 +1,27 @@
 // Verified Pi Mainnet Horizon snapshot for instant zero-empty-state first paint.
-// Captured from https://api.mainnet.minepi.com on 2026-12-13T13:50:00.998Z for
-// the public sample watch key GBKIF7...CGNG. Dynamically re-evaluates countdown
-// offsets against wall-clock time while live Horizon refresh runs in the background.
+// Captured from https://api.mainnet.minepi.com on 2026-12-15T14:51:19.069Z for
+// the public sample watch key GBKIF7...CGNG (ledger #30282592). Dynamically
+// re-evaluates countdown offsets against wall-clock time while live Horizon
+// refresh runs in the background.
 
 (function (global) {
   const SAMPLE_KEY = 'GBKIF7SEHC5H2GQ4I3HMAN3L4X3WJA6ONPTSM3LXFQWDWWQTCFKNCGNG';
   const EXPLORER_BASE = 'https://blockexplorer.minepi.com/mainnet';
-  const SNAPSHOT_CAPTURED_AT = '2026-12-13T13:50:00.998Z';
+  const SNAPSHOT_CAPTURED_AT = '2026-12-15T14:51:19.069Z';
+
+  // Verified measurements from bench/soak-24h.json (86,400s live Mainnet soak)
+  // and bench/results.json (10k-receipt verify-chain benchmark).
+  const VERIFIED_TELEMETRY = {
+    soakChainVerifyMs: 0.46,
+    soakHorizonP50Ms: 472,
+    soakHorizonP95Ms: 624,
+    soakPollsSuccess: 1385,
+    soakPollsTotal: 1387,
+    soakSuccessRatePct: 99.86,
+    soakHttp429Count: 0,
+    soakLedgersSpan: 17268,
+    verifyChain10kMs: 106.31,
+  };
 
   const RAW_CLAIMABLES = [
     {
@@ -264,7 +279,8 @@
       horizon: {
         status: 'OK',
         lastCheckedAt: SNAPSHOT_CAPTURED_AT,
-        lastLatencyMs: null,
+        lastLatencyMs: 710,
+        latestLedger: 30282592,
         degraded: false,
       },
       snapshot: {
@@ -272,8 +288,8 @@
         publicKey: SAMPLE_KEY,
         fetchedAt: SNAPSHOT_CAPTURED_AT,
         isCachedSnapshot: true,
-        latencyMs: null,
-        availableBalance: 1141.52534,
+        latencyMs: 732,
+        availableBalance: 1141.525654,
         claimableTotal,
         claimableBalances,
         nextUnlock,
@@ -288,7 +304,7 @@
           windowStart: '2025-09-29T20:38:08.000Z',
           windowEnd: '2025-09-29T20:53:53.000Z',
           outflowTotalPi: 0.0554184,
-          preBalancePi: 1141.5807584,
+          preBalancePi: 1141.5810724,
           ratioPct: 0,
           paymentIds: RAW_OUTGOING.map((p) => p.id),
           txCount: 7,
@@ -308,7 +324,7 @@
       verification: {
         ok: true,
         count: 0,
-        message: 'Syncing live receipts...',
+        message: 'Syncing chain...',
       },
       receipts: [],
       counts: {
@@ -322,6 +338,7 @@
   global.LockGuardSampleSnapshot = {
     SAMPLE_KEY,
     SNAPSHOT_CAPTURED_AT,
+    VERIFIED_TELEMETRY,
     buildVerifiedSampleState,
   };
 })(window);

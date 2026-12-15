@@ -279,7 +279,7 @@ test('X-Forwarded-For spoofing does NOT bypass rate limit when TRUST_PROXY=false
   }
 });
 
-test('v1.2.0 healthz version and live first-screen HTML contract (zero slop banners, instant preload, How it works tab)', async () => {
+test('v1.2.0 healthz version and Stitch Vault UI HTML contract (zero CDN, zero placeholders, 3 tabs, instant preload)', async () => {
   const config = loadConfig({
     PREVIEW_MODE: 'read-only-stateless',
     PORT: '0',
@@ -295,25 +295,37 @@ test('v1.2.0 healthz version and live first-screen HTML contract (zero slop bann
     assert.equal(health.version, '1.2.0');
 
     const html = await (await fetch(`${base}/`)).text();
-    assert.ok(
-      html.includes('Watch a wallet without keys. Get warned before a lockup unlocks or a sweeper drains it.'),
-      'Expected top value proposition sentence'
-    );
-    assert.ok(html.includes('Read-only &middot; no keys'), 'Expected quiet Read-only · no keys subtitle');
+    assert.ok(html.includes('Rescue Desk'), 'Expected Rescue Desk tab');
+    assert.ok(html.includes('D-7 Checklist'), 'Expected D-7 Checklist tab');
+    assert.ok(html.includes('Sweeper Risk Lab'), 'Expected Sweeper Risk Lab tab');
+    assert.ok(html.includes('Zero-Secret &middot; Read-Only Horizon &middot; Never Asks Passphrase'), 'Expected emerald trust pill');
+    assert.ok(html.includes('Sweeper Defense Readiness'), 'Expected Sweeper Defense Readiness card');
+    assert.ok(html.includes('Tracked Mainnet Lockup Claims'), 'Expected Tracked Mainnet Lockup Claims table');
+    assert.ok(html.includes('Watch-only &middot; Zero key exposure'), 'Expected honest watch-only label');
     assert.ok(html.includes('/sample-snapshot.js'), 'Expected verified sample snapshot preload script');
-    assert.ok(html.includes('id="how-it-works" class="how-section" aria-label="How LockGuard Desk Works" hidden'), 'Expected dedicated hidden How it works tab');
 
-    // Verify top slop banners and empty-state strings are absent from initial HTML
+    // Verify ZERO external CDN dependencies, ZERO em dashes, and ZERO Stitch dummy placeholders
     for (const forbidden of [
-      'ZERO-SECRET WATCH ONLY',
-      'NO LOGIN / WATCH-ONLY',
-      'Read-Only Preview',
+      'cdn.tailwindcss.com',
+      'fonts.googleapis.com',
+      'fonts.gstatic.com',
+      'Material+Symbols',
+      '\u2014',
+      'G...4X9K',
+      '3d 17:50:26',
+      '1,240.50 Pi',
+      '850.00 Pi',
+      '420.00 Pi',
+      '2,510.50 Pi',
+      'Oct 24, 2025',
+      'Nov 12, 2025',
+      'Jan 05, 2026',
+      '0.02 Pi Fee Buffer Funded',
+      'Pre-signed offline',
+      '85% Within 12s',
       '--:--:--',
-      'Click Sample Mainnet Watch',
-      'Run Fault Replay to seal an alert and preview it here.',
-      'No outgoing payments in watched history',
     ]) {
-      assert.ok(!html.includes(forbidden), `Initial HTML must not contain removed slop/empty string: ${forbidden}`);
+      assert.ok(!html.includes(forbidden), `Initial HTML must not contain forbidden CDN/dummy string: ${forbidden}`);
     }
 
     // Verify sample-snapshot.js is served cleanly with zero external deps
@@ -322,6 +334,7 @@ test('v1.2.0 healthz version and live first-screen HTML contract (zero slop bann
     const snapJs = await snapRes.text();
     assert.ok(snapJs.includes(SAMPLE_MAINNET_PUBLIC_KEY));
     assert.ok(snapJs.includes('buildVerifiedSampleState'));
+    assert.ok(snapJs.includes('VERIFIED_TELEMETRY'));
   } finally {
     stop();
     await new Promise((resolve) => server.close(resolve));
