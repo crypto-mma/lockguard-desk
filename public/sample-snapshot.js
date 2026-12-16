@@ -1,13 +1,13 @@
 // Verified Pi Mainnet Horizon snapshot for instant zero-empty-state first paint.
-// Captured from https://api.mainnet.minepi.com on 2026-12-15T14:51:19.069Z for
-// the public sample watch key GBKIF7...CGNG (ledger #30282592). Dynamically
+// Captured from https://api.mainnet.minepi.com on 2026-12-16T05:44:12.009Z for
+// the public sample watch key GBKIF7...CGNG (ledger #30293307). Dynamically
 // re-evaluates countdown offsets against wall-clock time while live Horizon
 // refresh runs in the background.
 
 (function (global) {
   const SAMPLE_KEY = 'GBKIF7SEHC5H2GQ4I3HMAN3L4X3WJA6ONPTSM3LXFQWDWWQTCFKNCGNG';
   const EXPLORER_BASE = 'https://blockexplorer.minepi.com/mainnet';
-  const SNAPSHOT_CAPTURED_AT = '2026-12-15T14:51:19.069Z';
+  const SNAPSHOT_CAPTURED_AT = '2026-12-16T05:44:12.009Z';
 
   // Verified measurements from bench/soak-24h.json (86,400s live Mainnet soak)
   // and bench/results.json (10k-receipt verify-chain benchmark).
@@ -21,6 +21,7 @@
     soakHttp429Count: 0,
     soakLedgersSpan: 17268,
     verifyChain10kMs: 106.31,
+    soakHourlyP50Ms: [689, 504, 488, 484, 480, 477, 475, 475, 475, 475, 474, 472, 472, 472, 471, 470, 470, 470, 470, 470, 471, 471, 472, 472, 472],
   };
 
   const RAW_CLAIMABLES = [
@@ -279,8 +280,8 @@
       horizon: {
         status: 'OK',
         lastCheckedAt: SNAPSHOT_CAPTURED_AT,
-        lastLatencyMs: 710,
-        latestLedger: 30282592,
+        lastLatencyMs: 921,
+        latestLedger: 30293307,
         degraded: false,
       },
       snapshot: {
@@ -288,7 +289,7 @@
         publicKey: SAMPLE_KEY,
         fetchedAt: SNAPSHOT_CAPTURED_AT,
         isCachedSnapshot: true,
-        latencyMs: 732,
+        latencyMs: 945,
         availableBalance: 1141.525654,
         claimableTotal,
         claimableBalances,

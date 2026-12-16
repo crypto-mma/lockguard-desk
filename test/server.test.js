@@ -298,13 +298,14 @@ test('v1.2.0 healthz version and Stitch Vault UI HTML contract (zero CDN, zero p
     assert.ok(html.includes('Rescue Desk'), 'Expected Rescue Desk tab');
     assert.ok(html.includes('D-7 Checklist'), 'Expected D-7 Checklist tab');
     assert.ok(html.includes('Sweeper Risk Lab'), 'Expected Sweeper Risk Lab tab');
-    assert.ok(html.includes('Zero-Secret &middot; Read-Only Horizon &middot; Never Asks Passphrase'), 'Expected emerald trust pill');
+    assert.ok(html.includes('Pi Mainnet &middot; Watchtower Active'), 'Expected watchtower status pill');
+    assert.ok(html.includes('id="countdown-clock"'), 'Expected single-line countdown clock');
     assert.ok(html.includes('Sweeper Defense Readiness'), 'Expected Sweeper Defense Readiness card');
-    assert.ok(html.includes('Tracked Mainnet Lockup Claims'), 'Expected Tracked Mainnet Lockup Claims table');
-    assert.ok(html.includes('Watch-only &middot; Zero key exposure'), 'Expected honest watch-only label');
+    assert.ok(html.includes('Tracked Claimable Balances'), 'Expected Tracked Claimable Balances table');
+    assert.ok(html.includes('Zero private keys stored in browser. Read-only watchtower.'), 'Expected honest watch-only label');
     assert.ok(html.includes('/sample-snapshot.js'), 'Expected verified sample snapshot preload script');
 
-    // Verify ZERO external CDN dependencies, ZERO em dashes, and ZERO Stitch dummy placeholders
+    // Verify ZERO external CDN dependencies, ZERO em dashes, and ZERO Stitch v1/v2 dummy placeholders
     for (const forbidden of [
       'cdn.tailwindcss.com',
       'fonts.googleapis.com',
@@ -312,14 +313,34 @@ test('v1.2.0 healthz version and Stitch Vault UI HTML contract (zero CDN, zero p
       'Material+Symbols',
       '\u2014',
       'G...4X9K',
+      'GB4X...9K2Q',
+      'G9KM...4T8P',
       '3d 17:50:26',
       '1,240.50 Pi',
+      '1,420.80 Pi',
+      '245.55 Pi',
       '850.00 Pi',
       '420.00 Pi',
       '2,510.50 Pi',
+      'CB-89A1',
+      'CB-90C4',
+      'CB-91E2',
+      'CB-94B7',
+      'CB-97F0',
+      '65.00 Pi',
+      '82.00 Pi',
+      '110.25 Pi',
+      '145.00 Pi',
       'Oct 24, 2025',
       'Nov 12, 2025',
       'Jan 05, 2026',
+      'Dec 19, 04:30',
+      '42ms avg RPC latency',
+      'Sequence #849201',
+      'Ledger Nano X',
+      'Pre-Signed Claim',
+      'Local signing only',
+      'Atomic Sweep Armed',
       '0.02 Pi Fee Buffer Funded',
       'Pre-signed offline',
       '85% Within 12s',
