@@ -790,11 +790,11 @@
 
         let actionHtml = '';
         if (isFirstPriority) {
-          actionHtml = `<button type="button" class="table-action-btn" data-tranche-action="replay" data-tranche-num="${trancheNum}">Dry-Run</button>`;
+          actionHtml = `<button type="button" class="table-action-btn is-indigo" data-tranche-action="replay" data-tranche-num="${trancheNum}">Dry-Run</button>`;
         } else if (category === 'claimable') {
           actionHtml = `<a class="table-action-btn" href="${escapeHtml(explorerUrl)}" target="_blank" rel="noopener noreferrer">Explorer</a>`;
         } else {
-          actionHtml = `<button type="button" class="table-action-btn ${isPriority ? '' : 'is-indigo'}" data-tranche-action="inspect" data-tranche-num="${trancheNum}" data-tranche-pred="${escapeHtml(cb.predicateKind || 'predicate')}">Inspect</button>`;
+          actionHtml = `<button type="button" class="table-action-btn" data-tranche-action="inspect" data-tranche-num="${trancheNum}" data-tranche-pred="${escapeHtml(cb.predicateKind || 'predicate')}">Inspect</button>`;
         }
 
         return `
@@ -1394,13 +1394,13 @@
     // Honest Hero Guard Badge (calm emerald on clean wallet, pulsing crimson on Fault Replay / >=85% drain)
     if (isSweeperAlert) {
       els.heroGuardPill.className = 'obsidian-guard-pill is-alert';
-      els.heroGuardText.textContent = `SWEEPER ALERT \u00b7 ${ratioPct.toFixed(2)}% RAPID OUTFLOW`;
+      els.heroGuardText.textContent = `SWEEPER ALERT \u00b7 ${ratioPct.toFixed(2)}% OUTFLOW`;
     } else {
       els.heroGuardPill.className = 'obsidian-guard-pill is-safe';
       const pctLabel = pw && Number(pw.outflowTotalPi) > 0 && ratioPct === 0
         ? '<0.01%'
         : `${ratioPct.toFixed(2)}%`;
-      els.heroGuardText.textContent = `SWEEPER GUARD ARMED \u00b7 ${pctLabel} 60M OUTFLOW`;
+      els.heroGuardText.textContent = `GUARD ARMED \u00b7 ${pctLabel} 60M OUTFLOW`;
     }
 
     // Obsidian Hero Countdown + Real Balance

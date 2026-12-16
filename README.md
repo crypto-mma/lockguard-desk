@@ -18,8 +18,8 @@ Running a Pi Node and watching Mainnet lockup expirations usually meant refreshi
 
 ## First 60 Seconds Verification Flow (Zero Install)
 
-1. Open [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com) (zero login, zero passphrase, stateless per-visitor isolated session). The **Rescue Desk** opens immediately on a live watched Pi Mainnet wallet (`GBKIF7...CGNG`) showing the live lockup countdown, Rescue Timeline (`D-7 -> D-3 -> D-1 -> T-0`), circular **Sweeper Defense Readiness** gauge, measured **Watchtower Response Telemetry** (`bench/soak-24h.json` + live Horizon RTT), and **Tracked Mainnet Lockup Claims**.
-2. Click **Start D-7 Rescue Plan** (or the **D-7 Checklist** tab) to toggle interactive pre-unlock checks (live-updating the circular Readiness gauge), watch any 56-character `G...` public key, test the 0-byte local seed blocker, and inspect all tracked claimable balances.
+1. Open [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com) (zero login, zero passphrase, stateless per-visitor isolated session). The **Rescue Desk** opens immediately on a live watched Pi Mainnet wallet (`GBKIF7...CGNG`) inside the high-contrast Obsidian Unlock stage showing the 1-line live lockup countdown, Rescue Timeline (`D-7 -> D-3 -> D-1 -> T-0`), live Horizon telemetry sparkline (`bench/soak-24h.json` + live RTT), circular **Sweeper Defense Readiness** ring (`4/5 Ready`), and **Tracked Claimable Balances** table with filter pills (`All 14 / Priority / Upcoming / Claimable`).
+2. Click **Arm Unlock Rescue** (or the **D-7 Checklist** tab) to toggle interactive pre-unlock checks (live-updating the circular Readiness ring from `4/5` to `5/5 Ready`), watch any 56-character `G...` public key, test the 0-byte local seed blocker, and inspect all tracked claimable balances.
 3. Open **Sweeper Risk Lab** and click **Run Fault Replay** to trigger an isolated 6-scenario fault simulation (`90.93%` rapid outflow alert crossing the `85%` threshold + `T-18h` lockup warning), click **Verify in browser** (WebCrypto `SHA-256` -> `Match`, 0 network calls), then click **Test 1-Byte Tamper** to catch `CHAIN TAMPERED` and confirm `Mismatch` locally in-browser.
 4. In **Sweeper Risk Lab**, test the **Zero-Secret Local Key Guard** (`0 bytes sent`) and optional **Pi Node `:31400` Probe** (SSRF-guarded against RFC1918/loopback/IPv6 private ranges in preview mode).
 
@@ -49,7 +49,7 @@ make docker-buildx-local
 
 # Push-ready multi-arch manifest release under crypto-mma (requires docker-container builder)
 docker buildx create --name lockguard-multiarch --use
-docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/crypto-mma/lockguard-desk:v1.2.0 --push .
+docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/crypto-mma/lockguard-desk:v1.3.0 --push .
 ```
 
 ### Option C: Pi Desktop SoloHost Package (`solohost/`)
@@ -119,7 +119,7 @@ flowchart LR
   - Exposes `GET /api/webhook/preview` and `POST /api/webhook/preview` (`?source=live|replay&seq=N` or JSON body `{ "source": "live" | "replay", "seq": 1 }`) to inspect ready-to-send Discord embed and Telegram HTML alert payloads for any session receipt without ever exposing `WEBHOOK_URL` or secret material.
   - Every preview payload includes the explicit mode badge (`LIVE MAINNET` or `SIMULATED REPLAY`), receipt `seq`, `eventType`, `severity`, `summary`, `createdAt`, full SHA-256 `currHash` and `prevHash`, direct Pi BlockExplorer link (when present), and the zero-secret notice (`Zero-Secret: 0 bytes of seed/passphrase/secret material`).
 - **Official SoloHost Package Contract & 5-Minute Preview Keepalive ([`solohost/docker-compose.yml`](solohost/docker-compose.yml#L1-L31), [`solohost/config_options.yml`](solohost/config_options.yml#L1-L99), [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)):**
-  - Single primary UI service labeled `pi.ui.primary: "true"`, single loopback port `"127.0.0.1:${PORT:-18420}:8080"`, pinned image `ghcr.io/crypto-mma/lockguard-desk:v1.2.0`, Docker named volume `lockguard_data:/data`, explicit `healthcheck`, `preserve_if_blank: true` on `WEBHOOK_URL`, and zero forbidden validator keys.
+  - Single primary UI service labeled `pi.ui.primary: "true"`, single loopback port `"127.0.0.1:${PORT:-18420}:8080"`, pinned image `ghcr.io/crypto-mma/lockguard-desk:v1.3.0`, Docker named volume `lockguard_data:/data`, explicit `healthcheck`, `preserve_if_blank: true` on `WEBHOOK_URL`, and zero forbidden validator keys.
   - Includes a zero-secret GitHub Actions keepalive workflow ([`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)) polling `/healthz` every 5 minutes (`*/5 * * * *`) to prevent Render free-tier cold starts.
 
 ---
@@ -148,7 +148,7 @@ Full reproducible JSON output is recorded in [`bench/results.json`](bench/result
 | 6-Scenario Fault Replay (`SIMULATED REPLAY`, 20 runs) | `100%` pass (`6 / 6`), receipt seal `p50 = 0.016 ms`, `p95 = 0.077 ms`, `0` false alerts on HTTP 429, `0`-byte secret block | Generic TCP uptime monitor (no lockup/sweeper/chain proof) |
 | Real 7-Day Mainnet Payment Replay (`3` active public accounts, `100` outgoing payments) | `0` LockGuard sweeper alerts (`0%` alert rate) vs `100` naive alerts (`100%` noise reduction on routine outgoing traffic) | Naive "alert on every outgoing payment" rule |
 | 10,000-Receipt SHA-256 `verify-chain` | `106.31 ms` full verification; `1`-byte tamper at `seq #5000` caught (`CHAIN TAMPERED @ seq #5000`); DB size `7.05 MB` | Unchained logs / manual CSV inspection |
-| Runtime Footprint (`node:22-alpine`, zero npm runtime deps) | Idle RSS `46.92 MB`; Docker image `164 MB` (`ghcr.io/crypto-mma/lockguard-desk:v1.2.0`, `linux/amd64` & `linux/arm64` verified) | SoloHost Grafana example (~450 MB+ image, ~100-150 MB idle RSS) |
+| Runtime Footprint (`node:22-alpine`, zero npm runtime deps) | Idle RSS `46.92 MB`; Docker image `164 MB` (`ghcr.io/crypto-mma/lockguard-desk:v1.3.0`, `linux/amd64` & `linux/arm64` verified) | SoloHost Grafana example (~450 MB+ image, ~100-150 MB idle RSS) |
 
 Run tests, CLI verification, hygiene checks, census, and benchmarks locally:
 ```bash
