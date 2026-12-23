@@ -21,6 +21,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
 const MAX_BODY_BYTES = 32 * 1024;
 const PREVIEW_COOKIE_NAME = 'lg_preview_sid';
+const WATCH_STATUS_WAIT_MS = 20_000;
+const APP_VERSION = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')).version;
+
+/** Commit of the running build when the host or image provides one, otherwise null. */
+function resolveBuildCommit(env = process.env) {
+  const raw = env.RENDER_GIT_COMMIT || env.GIT_COMMIT || '';
+  return /^[0-9a-f]{7,40}$/i.test(raw) ? raw : null;
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -272,7 +280,7 @@ const PRIVACY_HTML = `
   <h2>3. Two Storage Modes</h2>
   <ul>
     <li><strong>Read-Only Preview Mode (<code>PREVIEW_MODE=read-only-stateless</code>):</strong> Stateless in-memory operation isolated per visitor via an opaque HttpOnly session cookie. Zero bytes are persisted to server disk. Per-IP rate limiting and IPv4/IPv6 SSRF protections apply.</li>
-    <li><strong>SoloHost Local Mode (<code>PREVIEW_MODE=solohost</code>):</strong> Receipts are stored exclusively inside your own local Docker named volume (<code>lockguard_data:/data/lockguard.db</code>). No telemetry or analytics leave your machine unless you explicitly configure <code>WEBHOOK_URL</code>.</li>
+    <li><strong>SoloHost Local Mode (<code>PREVIEW_MODE=solohost</code>):</strong> Receipts and the public <code>G...</code> addresses you choose to watch are stored exclusively inside your own local Docker named volume (<code>lockguard_data:/data/lockguard.db</code>). No telemetry or analytics leave your machine unless you explicitly configure <code>WEBHOOK_URL</code>.</li>
   </ul>
   <h2>4. No Tracking or Third-Party Analytics</h2>
   <p>LockGuard Desk uses no user accounts, no advertising trackers, and no third-party analytics SDKs.</p>
@@ -316,7 +324,8 @@ export function createAppServer(customConfig = null, deps = {}) {
       return sendJson(res, 200, {
         status: 'ok',
         service: 'lockguard-desk',
-        version: '1.3.0',
+        version: APP_VERSION,
+        commit: resolveBuildCommit(),
         previewMode: config.previewMode,
         horizonStatus: soloEngine ? soloEngine.horizon.getHealth().status : 'READY',
         activePreviewSessions: sessionManager ? sessionManager.size() : 0,
@@ -349,6 +358,22 @@ export function createAppServer(customConfig = null, deps = {}) {
       const engine = resolveEngine(req, res);
 
       try {
+        // The watch list is saved, so another website must not be able to change it
+        if (['/api/watch', '/api/unwatch'].includes(pathname) && req.headers['sec-fetch-site'] === 'cross-site') {
+          return sendJson(res, 403, { ok: false, code: 'CROSS_SITE', message: 'Open LockGuard Desk directly to change watched wallets.' }, isPreview);
+        }
+
+        // Long poll: answers when a check finishes, so an open screen changes without a reload
+        if (method === 'GET' && pathname === '/api/watch/status') {
+          if (!isPreview) await engine.waitForRevision(parsedUrl.searchParams.get('since'), WATCH_STATUS_WAIT_MS);
+          return sendJson(res, 200, { ok: true, watch: engine.getWatchStatus() }, isPreview);
+        }
+
+        if (method === 'POST' && pathname === '/api/unwatch') {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { ok: true, ...engine.unwatchAccount(body.publicKey) }, isPreview);
+        }
+
         if (method === 'GET' && pathname === '/api/state') {
           return sendJson(res, 200, { ok: true, ...engine.getDashboardState() }, isPreview);
         }
@@ -356,6 +381,7 @@ export function createAppServer(customConfig = null, deps = {}) {
         if (method === 'POST' && pathname === '/api/watch') {
           const body = await readJsonBody(req);
           const state = await engine.watchAccount(body.publicKey, {
+            persist: body.persist !== false,
             nodeTarget: body.nodeTarget || '',
             allowedRecipients: Array.isArray(body.allowedRecipients) ? body.allowedRecipients : undefined,
           });

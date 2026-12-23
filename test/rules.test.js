@@ -121,3 +121,42 @@ test('NodeHealthTracker emits NODE_DOWN once and NODE_RECOVERED with downtimeDur
   assert.equal(ev3[0].eventType, 'NODE_RECOVERED');
   assert.equal(ev3[0].metadata.downtimeDurationSec, 95);
 });
+
+// Horizon returns payments newest first, so payments that share one createdAt arrive highest id first.
+function sameSecondPayments(count, amount, createdAt = '2026-12-23T00:00:00.000Z') {
+  return Array.from({ length: count }, (_, i) => ({
+    id: String(9000 + count - i),
+    direction: 'OUT',
+    amount,
+    createdAt,
+    to: 'GDQOE23CFSUMSVQK4Y5JHPPYK73VYCNHZHA7ENKCV37P6SUEO6XQBKPP',
+  }));
+}
+
+for (const [count, amount] of [[2, 500], [10, 100]]) {
+  test(`evaluateSweeperRule alerts when 1,000 Pi leaves as ${count} x ${amount} Pi in the same second (newest first)`, () => {
+    const res = evaluateSweeperRule({
+      publicKey: SAMPLE_MAINNET_PUBLIC_KEY,
+      availableBalance: 0,
+      payments: sameSecondPayments(count, amount),
+    });
+    assert.equal(res.status, 'ALERT');
+    assert.equal(res.maxOutflowRatioPct, 100);
+    assert.equal(res.peakWindow.outflowTotalPi, 1000);
+    assert.equal(res.peakWindow.preBalancePi, 1000);
+  });
+}
+
+test('evaluateSweeperRule reports a new drain even when an older, larger drain is still in the history', () => {
+  const to = 'GDQOE23CFSUMSVQK4Y5JHPPYK73VYCNHZHA7ENKCV37P6SUEO6XQBKPP';
+  const older = { id: '100', direction: 'OUT', amount: 9000000, createdAt: '2026-06-01T00:00:00.000Z', to };
+  const newer = { id: '200', direction: 'OUT', amount: 950, createdAt: '2026-12-23T00:00:00.000Z', to };
+  const before = evaluateSweeperRule({ publicKey: SAMPLE_MAINNET_PUBLIC_KEY, availableBalance: 1000, payments: [older] });
+  const after = evaluateSweeperRule({ publicKey: SAMPLE_MAINNET_PUBLIC_KEY, availableBalance: 50, payments: [newer, older] });
+
+  assert.equal(before.status, 'ALERT');
+  assert.equal(after.status, 'ALERT');
+  assert.equal(after.peakWindow.windowEnd, newer.createdAt);
+  assert.equal(after.maxOutflowRatioPct, 95);
+  assert.notEqual(after.events[0].eventHash, before.events[0].eventHash);
+});

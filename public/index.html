@@ -24,8 +24,8 @@
           <span class="brand-title">LockGuard Desk</span>
         </a>
         <div class="watchtower-status-pill" id="topbar-status-pill">
-          <span class="status-dot status-dot-pulse" id="topbar-status-dot" aria-hidden="true"></span>
-          <span id="topbar-status-text">Pi Mainnet &middot; Watchtower Active</span>
+          <span class="status-dot is-neutral" id="topbar-status-dot" aria-hidden="true"></span>
+          <span id="topbar-status-text">Checking status</span>
         </div>
       </div>
 
@@ -42,12 +42,12 @@
           <span class="wallet-mono-dot" aria-hidden="true"></span>
           <span id="topbar-wallet-key">GBKIF7...CGNG</span>
         </button>
-        <button type="button" id="arm-rescue-btn" class="btn-indigo-cta">
+        <button type="button" id="arm-rescue-btn" class="btn-checklist-cta">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M13 2L4 14h6.5L9.5 22 20 10h-6.5L13 2z"></path>
           </svg>
-          <span class="cta-label-full">Arm Unlock Rescue</span>
-          <span class="cta-label-short">Arm Rescue</span>
+          <span class="cta-label-full">Unlock Checklist</span>
+          <span class="cta-label-short">Checklist</span>
         </button>
       </div>
     </div>
@@ -80,11 +80,32 @@
               <span class="eyebrow-dot" id="hero-eyebrow-dot" aria-hidden="true"></span>
               <span id="hero-eyebrow-label">NEXT PRIORITY UNLOCK &middot; TRANCHE #01</span>
             </div>
-            <div id="hero-guard-pill" class="obsidian-guard-pill is-safe">
+            <div id="hero-guard-pill" class="obsidian-guard-pill is-neutral">
               <span id="hero-guard-dot" class="guard-dot" aria-hidden="true"></span>
-              <span id="hero-guard-text">GUARD ARMED &middot; &lt;0.01% 60M OUTFLOW</span>
+              <span id="hero-guard-text">CHECKING</span>
             </div>
           </div>
+
+          <!-- Wallet to watch: the one main action of this screen -->
+          <form id="quick-watch-form" class="quick-watch-form" autocomplete="off" novalidate>
+            <label class="quick-watch-label" for="quick-key-input">Your Pi wallet address <span>(public, starts with G)</span></label>
+            <div class="quick-watch-row">
+              <input
+                id="quick-key-input"
+                name="quickPublicKey"
+                type="text"
+                class="dark-input mono"
+                placeholder="Paste your G... address"
+                spellcheck="false"
+                autocapitalize="characters"
+                autocomplete="off"
+              />
+              <button id="quick-watch-submit" type="submit" class="btn-obsidian-white">Watch My Wallet</button>
+            </div>
+            <p id="quick-guard-hint" class="dark-field-hint" hidden></p>
+            <div id="watched-wallets" class="watched-wallets" hidden></div>
+            <p id="alert-channel-notice" class="channel-notice" role="status">Checking what is being watched.</p>
+          </form>
 
           <!-- Massive 1-Line Tabular Countdown + Real Balance -->
           <div class="obsidian-clock-band">
@@ -105,71 +126,29 @@
             <div class="timeline-rail" id="rescue-timeline-rail" aria-label="Unlock rescue milestones">
               <div class="timeline-tile is-done" data-stage="d7">
                 <div class="tile-code mono">D-7</div>
-                <div class="tile-label">Schedule Synced</div>
+                <div class="tile-label">7 days left</div>
               </div>
               <div class="timeline-tile is-active" data-stage="d3">
                 <div class="tile-code mono">D-3</div>
-                <div class="tile-label">Dry-Run Ready</div>
+                <div class="tile-label">3 days left</div>
               </div>
               <div class="timeline-tile" data-stage="d1">
                 <div class="tile-code mono">D-1</div>
-                <div class="tile-label">24h Alert Armed</div>
+                <div class="tile-label">1 day left</div>
               </div>
               <div class="timeline-tile" data-stage="t0">
                 <div class="tile-code mono">T-0</div>
-                <div class="tile-label">Unlock Window</div>
+                <div class="tile-label">Unlocks</div>
               </div>
-            </div>
-
-            <!-- Live Horizon Telemetry Sparkline Bar -->
-            <div class="telemetry-bar">
-              <div class="telemetry-bar-left">
-                <span class="telemetry-dot" id="hero-telemetry-dot" aria-hidden="true"></span>
-                <span id="hero-telemetry-text" class="telemetry-text mono tabular-nums">Pi Horizon &middot; 472ms p50 &middot; 0.46ms verify &middot; 99.86% 24h soak</span>
-              </div>
-              <svg id="hero-sparkline-svg" class="telemetry-sparkline" viewBox="0 0 120 24" preserveAspectRatio="none" fill="none" aria-label="24-hour Mainnet Horizon p50 latency sparkline">
-                <polyline id="hero-sparkline-poly" points="2,20 12,11 22,9 32,8 42,7 52,6 62,6 72,6 82,5 92,5 102,6 118,6" stroke="#4EDEA3" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
-              </svg>
             </div>
           </div>
 
           <!-- Bottom Action Bar -->
           <div class="obsidian-actions">
-            <button type="button" id="dry-run-btn" class="btn-obsidian-white">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.86-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"></path>
-              </svg>
-              <span>Run Fault Replay Dry-Run</span>
-            </button>
-            <button type="button" id="inspect-receipt-btn" class="btn-obsidian-outline">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="16 18 22 12 16 6"></polyline>
-                <polyline points="8 6 2 12 8 18"></polyline>
-              </svg>
-              <span>Inspect SHA-256 Receipt</span>
-            </button>
-            <button type="button" id="toggle-quick-watch-btn" class="btn-obsidian-ghost">Switch Wallet</button>
+            <button type="button" id="dry-run-btn" class="btn-obsidian-outline">Try a Sample Alert</button>
+            <button type="button" id="inspect-receipt-btn" class="btn-obsidian-ghost">See Alert Receipt</button>
+            <button type="button" id="quick-sample-btn" class="btn-obsidian-ghost">Show Sample Wallet</button>
           </div>
-
-          <!-- Collapsible Dark Quick-Watch Drawer (Zero clutter on first paint) -->
-          <form id="quick-watch-drawer" class="quick-watch-drawer" autocomplete="off" novalidate hidden>
-            <div class="quick-watch-row">
-              <label class="sr-only" for="quick-key-input">Pi public key to watch</label>
-              <input
-                id="quick-key-input"
-                name="quickPublicKey"
-                type="text"
-                class="dark-input mono"
-                placeholder="Paste any 56-char Pi public key (G...) to watch live"
-                spellcheck="false"
-                autocapitalize="characters"
-                autocomplete="off"
-              />
-              <button id="quick-watch-submit" type="submit" class="btn-obsidian-white btn-compact">Watch</button>
-              <button id="quick-sample-btn" type="button" class="btn-obsidian-outline btn-compact">Sample</button>
-            </div>
-            <p id="quick-guard-hint" class="dark-field-hint" hidden></p>
-          </form>
         </article>
 
         <!-- Right 5 cols: Sweeper Defense Readiness Inspector -->
@@ -179,15 +158,15 @@
             <div class="readiness-head">
               <div>
                 <h2 class="card-title">Sweeper Defense Readiness</h2>
-                <p class="card-sub">Pre-unlock watchtower verification</p>
+                <p class="card-sub">What is working right now</p>
               </div>
               <div class="readiness-ring-wrap" aria-label="Defense readiness score">
                 <div class="ring-box">
                   <svg class="ring-svg" viewBox="0 0 36 36" aria-hidden="true">
                     <circle class="ring-track" cx="18" cy="18" r="15.5" fill="none" stroke-width="3"></circle>
-                    <circle id="readiness-ring" class="ring-progress" cx="18" cy="18" r="15.5" fill="none" stroke-width="3" stroke-dasharray="97.39" stroke-dashoffset="19.48" stroke-linecap="round"></circle>
+                    <circle id="readiness-ring" class="ring-progress" cx="18" cy="18" r="15.5" fill="none" stroke-width="3" stroke-dasharray="97.39" stroke-dashoffset="97.39" stroke-linecap="round"></circle>
                   </svg>
-                  <span id="readiness-score-text" class="ring-score mono tabular-nums">4/5</span>
+                  <span id="readiness-score-text" class="ring-score mono tabular-nums">0/5</span>
                 </div>
                 <span id="readiness-badge" class="ring-label">Ready</span>
               </div>
@@ -241,6 +220,17 @@
           </table>
         </div>
       </section>
+
+      <!-- Live Horizon Telemetry Sparkline Bar -->
+      <div class="telemetry-bar telemetry-bar-footer">
+        <div class="telemetry-bar-left">
+          <span class="telemetry-dot" id="hero-telemetry-dot" aria-hidden="true"></span>
+          <span id="hero-telemetry-text" class="telemetry-text mono tabular-nums">Pi Horizon &middot; 472ms p50 &middot; 0.46ms verify &middot; 99.86% 24h soak</span>
+        </div>
+        <svg id="hero-sparkline-svg" class="telemetry-sparkline" viewBox="0 0 120 24" preserveAspectRatio="none" fill="none" aria-label="24-hour Mainnet Horizon p50 latency sparkline">
+          <polyline id="hero-sparkline-poly" points="2,20 12,11 22,9 32,8 42,7 52,6 62,6 72,6 82,5 92,5 102,6 118,6" stroke="#4EDEA3" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
+        </svg>
+      </div>
     </div>
 
     <!-- Tab 2: D-7 Checklist -->
@@ -248,10 +238,10 @@
       <div class="panel-header-row">
         <div>
           <h1 class="panel-title">D-7 Pre-Unlock Rescue Checklist</h1>
-          <p class="panel-lead">Prepare for your next Pi Mainnet unlock window without exposing a passphrase. Toggling checks stays live-synced with the Rescue Desk readiness ring.</p>
+          <p class="panel-lead">Prepare for your next Pi Mainnet unlock window without exposing a passphrase. Each line shows what LockGuard Desk is really doing right now.</p>
         </div>
         <div class="panel-score-pill">
-          <span id="checklist-score-badge" class="status-pill pill-indigo tabular-nums">4/5 Ready</span>
+          <span id="checklist-score-badge" class="status-pill pill-indigo tabular-nums">0/5 Ready</span>
         </div>
       </div>
 
@@ -261,9 +251,9 @@
           <div class="card-head-row">
             <div>
               <h2 class="card-title">Pre-Unlock Verification Steps</h2>
-              <p class="card-sub">Live watch checks + interactive operator confirmation</p>
+              <p class="card-sub">Same live checks as the Rescue Desk card</p>
             </div>
-            <button id="checklist-run-replay-btn" type="button" class="btn btn-secondary btn-sm">Run Dry-Run Replay</button>
+            <button id="checklist-run-replay-btn" type="button" class="btn btn-secondary btn-sm">Try a Sample Alert</button>
           </div>
           <div id="interactive-checklist" class="interactive-checklist"></div>
         </article>
@@ -372,9 +362,9 @@
           <div class="card-head-row">
             <div>
               <h2 class="card-title">60-Minute Sweeper Outflow Guard</h2>
-              <p id="sweeper-status-headline" class="sweeper-headline sweeper-ok">Protected &middot; no rapid drain detected</p>
+              <p id="sweeper-status-headline" class="sweeper-headline sweeper-ok">Checking recent payments</p>
             </div>
-            <span id="sweeper-status-badge" class="status-pill pill-emerald">Protected</span>
+            <span id="sweeper-status-badge" class="status-pill pill-neutral">Checking</span>
           </div>
 
           <p id="sweeper-detail-line" class="section-desc">
@@ -392,11 +382,10 @@
           <header class="lg-ap-head">
             <div>
               <h2 id="alert-preview-title" class="card-title">What the Alert Looks Like</h2>
-              <p id="alert-preview-notice" class="card-sub">Preview format for Discord, Telegram, or JSON webhooks.</p>
+              <p id="alert-preview-notice" class="card-sub">Message format sent to your webhook.</p>
             </div>
             <div class="lg-ap-tabs" role="tablist" aria-label="Alert preview format">
               <button id="ap-tab-discord" type="button" role="tab" aria-selected="true" aria-controls="ap-panel-message" data-target="discord" tabindex="0">Discord</button>
-              <button id="ap-tab-telegram" type="button" role="tab" aria-selected="false" aria-controls="ap-panel-message" data-target="telegram" tabindex="-1">Telegram</button>
               <button id="ap-tab-json" type="button" role="tab" aria-selected="false" aria-controls="ap-panel-message" data-target="json" tabindex="-1">JSON</button>
             </div>
           </header>
@@ -544,10 +533,11 @@
     <svg class="toast-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.2L6.6 12l1.4-1.4 2.8 2.8 5.8-5.8L18 9l-7.2 7.2z"></path>
     </svg>
-    <span id="toast-msg">Watchtower ready.</span>
+    <span id="toast-msg">Ready.</span>
   </div>
 
   <script src="/guard-client.js"></script>
+  <script src="/guard-status.js"></script>
   <script src="/sample-snapshot.js"></script>
   <script src="/app.js"></script>
 </body>

@@ -1,9 +1,11 @@
 // Unified LockGuard Desk Engine:
 // - Keeps LIVE_MAINNET ledger strictly separated from SIMULATED_REPLAY ledger
-// - Supports background polling of configured WATCH_PUBLIC_KEYS and Node :31400
-// - Supports on-demand watch requests from the dashboard UI
+// - Polls every monitored wallet in the background: WATCH_PUBLIC_KEYS from settings plus wallets
+//   entered on the screen (stored as public addresses, so they survive a restart)
+// - Read-only preview never stores or polls a visitor's wallet
 // - Enforces zero-secret validation server-side as defense in depth
 
+import crypto from 'node:crypto';
 import { detectSecretMaterial, validatePublicKey } from './guard.js';
 import { HorizonClient } from './horizon.js';
 import { ReceiptLedger } from './ledger.js';
@@ -16,6 +18,16 @@ import {
   buildTelegramHtmlPayload,
   dispatchWebhook,
 } from './webhook.js';
+import { WatchStore } from './watchlist.js';
+
+const MAX_SCREEN_WALLETS = 10;
+// Three Horizon requests per wallet and check, inside the 101 requests/min limit.
+const MIN_SEC_PER_WALLET = 4;
+const IDLE_SWEEPER = { status: 'PROTECTED', anomalyCount: 0, maxOutflowRatioPct: 0, events: [] };
+
+function httpError(message, status, code) {
+  return Object.assign(new Error(message), { status, code });
+}
 
 export class LockGuardEngine {
   constructor(config, deps = {}) {
@@ -41,12 +53,24 @@ export class LockGuardEngine {
     this.nodeTracker = new NodeHealthTracker();
     this.webhookFetch = deps.webhookFetch || deps.fetchImpl;
 
+    const settingsChecks = config.watchPublicKeys.map((raw) => validatePublicKey(raw));
+    this.settingsKeys = new Set(settingsChecks.filter((c) => c.ok).map((c) => c.publicKey));
+    this.invalidSettingsKeys = settingsChecks.filter((c) => !c.ok).length;
+    this.watchStore = config.isPreviewMode ? null : new WatchStore(this.liveLedger.db);
+    this.screenKeys = new Set(this.watchStore?.list() ?? []);
+    this.walletRecords = new Map(); // publicKey -> latest check result
+
+    this.webhookStatus = { lastAttemptAt: null, lastOk: null, lastError: null };
+    this.bootId = crypto.randomBytes(4).toString('hex');
+    this.revision = 0;
+    this._revisionWaiters = new Set();
+    this._notifyQueue = Promise.resolve();
+
     this.state = {
       activeMode: 'LIVE_MAINNET', // LIVE_MAINNET | SIMULATED_REPLAY
-      currentPublicKey: config.watchPublicKeys[0] || null,
-      liveSnapshot: null,
-      liveSweeper: { status: 'PROTECTED', anomalyCount: 0, maxOutflowRatioPct: 0, events: [] },
-      liveLockupWarnings: [],
+      currentPublicKey: config.isPreviewMode
+        ? null
+        : ([...this.screenKeys].at(-1) ?? [...this.settingsKeys][0] ?? null),
       liveNodeProbe: config.isPreviewMode
         ? {
             status: 'READY_SSRF_GUARDED',
@@ -76,37 +100,45 @@ export class LockGuardEngine {
     this._pollTimer = null;
   }
 
+  /** Every wallet the server keeps checking: settings first, then wallets entered on the screen. */
+  monitoredKeys() {
+    if (this.config.isPreviewMode) return [];
+    return [...new Set([...this.settingsKeys, ...this.screenKeys])];
+  }
+
+  effectivePollSec() {
+    return Math.max(this.config.pollIntervalSec, this.monitoredKeys().length * MIN_SEC_PER_WALLET);
+  }
+
   startPolling() {
-    if (this.config.isPreviewMode) return;
-    if (this.config.watchPublicKeys.length === 0 && (!this.config.nodeProbeEnabled || !this.config.nodeHost)) {
-      return;
-    }
-    const intervalMs = this.config.pollIntervalSec * 1000;
-    this._runBackgroundTick().catch(() => {});
-    this._pollTimer = setInterval(() => {
-      this._runBackgroundTick().catch(() => {});
-    }, intervalMs);
-    this._pollTimer.unref?.();
+    if (this.config.isPreviewMode || this._polling) return;
+    this._polling = true;
+    const loop = async () => {
+      const startedMs = Date.now();
+      await this._runBackgroundTick().catch(() => {});
+      if (!this._polling) return;
+      const waitMs = Math.max(1000, this.effectivePollSec() * 1000 - (Date.now() - startedMs));
+      this._pollTimer = setTimeout(loop, waitMs);
+      this._pollTimer.unref?.();
+    };
+    loop();
   }
 
   stop() {
-    if (this._pollTimer) {
-      clearInterval(this._pollTimer);
-      this._pollTimer = null;
-    }
+    this._polling = false;
+    clearTimeout(this._pollTimer);
+    this._bumpRevision();
     try { this.liveLedger.close(); } catch { /* ignore */ }
     try { this.replayLedger.close(); } catch { /* ignore */ }
   }
 
   async _runBackgroundTick() {
     this.state.lastPollAt = new Date().toISOString();
-    for (const rawKey of this.config.watchPublicKeys) {
-      const check = validatePublicKey(rawKey);
-      if (!check.ok) continue;
+    for (const publicKey of this.monitoredKeys()) {
       try {
-        await this.watchAccount(check.publicKey, { switchMode: false, bypassBackoff: false });
+        await this._checkWallet(publicKey, { bypassBackoff: false, background: true });
       } catch {
-        // Horizon state is automatically marked DEGRADED(Horizon) inside HorizonClient
+        // The failure is kept on the wallet record and shown on the screen
       }
     }
     if (this.config.nodeProbeEnabled && this.config.nodeHost) {
@@ -114,58 +146,89 @@ export class LockGuardEngine {
     }
   }
 
-  async _sealAndNotify(ledger, event) {
+  _bumpRevision() {
+    this.revision += 1;
+    for (const wake of this._revisionWaiters) wake();
+    this._revisionWaiters.clear();
+  }
+
+  revisionId() {
+    return `${this.bootId}-${this.revision}`;
+  }
+
+  /** Resolves as soon as the revision differs from `since`, or after timeoutMs. */
+  waitForRevision(since, timeoutMs) {
+    if (since !== this.revisionId()) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this._revisionWaiters.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      this._revisionWaiters.add(done);
+    });
+  }
+
+  async _notify(receipt) {
+    if (!this.config.webhookUrl || receipt.sourceMode !== 'LIVE_MAINNET') return;
+    if (!['ALERT', 'WARN'].includes(receipt.severity)) return;
+    const result = await dispatchWebhook(this.config.webhookUrl, receipt, { fetchImpl: this.webhookFetch });
+    this.webhookStatus = {
+      lastAttemptAt: new Date().toISOString(),
+      lastOk: result.sent,
+      lastError: result.sent ? null : result.error,
+    };
+    this._bumpRevision();
+  }
+
+  _queueNotify(receipt) {
+    this._notifyQueue = this._notifyQueue.then(() => this._notify(receipt)).catch(() => {});
+  }
+
+  _sealAndNotify(ledger, event) {
     const res = ledger.append(event);
-    if (res.inserted && this.config.webhookUrl && event.sourceMode === 'LIVE_MAINNET') {
-      if (['ALERT', 'WARN'].includes(event.severity)) {
-        await dispatchWebhook(this.config.webhookUrl, res.receipt, { fetchImpl: this.webhookFetch });
-      }
-    }
+    if (res.inserted) this._queueNotify(res.receipt);
     return res;
   }
 
   /**
-   * Watches a Pi Mainnet public key live via Horizon API and seals verifiable receipts.
+   * Reads one wallet from Horizon, seals its receipts and stores the result for the screen.
+   * Webhook calls are queued so a slow endpoint delays neither the screen nor the next check.
    */
-  async watchAccount(rawPublicKey, options = {}) {
-    const check = validatePublicKey(rawPublicKey);
-    if (!check.ok) {
-      if (check.blockedSecret) {
-        this.state.serverBlockedSecretsCount += 1;
-      }
-      const err = new Error(check.message);
-      err.status = 400;
-      err.code = check.code;
-      err.blockedSecret = check.blockedSecret;
+  async _checkWallet(publicKey, { bypassBackoff, allowedRecipients, notify = true, background = false }) {
+    // The user may stop watching while a background check is on its way
+    const isDropped = () => background && !this.monitoredKeys().includes(publicKey);
+    let snapshot;
+    try {
+      snapshot = await this.horizon.fetchAccountSnapshot(publicKey, { bypassBackoff });
+    } catch (err) {
+      if (isDropped()) return;
+      const record = this.walletRecords.get(publicKey);
+      this.walletRecords.set(publicKey, { ...record, lastError: err.message });
+      this._bumpRevision();
       throw err;
     }
+    if (isDropped()) return;
 
-    const publicKey = check.publicKey;
-    const allowedRecipients = options.allowedRecipients ?? this.config.allowedRecipients;
-    const snapshot = await this.horizon.fetchAccountSnapshot(publicKey, {
-      bypassBackoff: options.bypassBackoff ?? true,
-    });
-
-    const lockupEvents = evaluateLockupRules(snapshot, {
+    const lockupWarnings = evaluateLockupRules(snapshot, {
       lockupWarnHours: this.config.lockupWarnHours,
     });
-    const sweeperEval = evaluateSweeperRule(snapshot, {
+    const sweeper = evaluateSweeperRule(snapshot, {
       sweeperThresholdPct: this.config.sweeperThresholdPct,
-      allowedRecipients,
+      allowedRecipients: allowedRecipients ?? this.config.allowedRecipients,
     });
 
-    // Seal snapshot receipt (idempotent per key + balance + claimableTotal + latest payment id)
-    const latestPayId = snapshot.payments[0]?.id || 'none';
+    // Snapshot receipt is idempotent per key + balance + claimableTotal + latest payment id
     const snapHash = computeEventHash([
       'LIVE_MAINNET',
       'ACCOUNT_SNAPSHOT',
       publicKey,
       snapshot.availableBalance.toFixed(4),
       snapshot.claimableTotal.toFixed(4),
-      latestPayId,
+      snapshot.payments[0]?.id || 'none',
     ]);
-
-    await this._sealAndNotify(this.liveLedger, {
+    const snapshotEvent = {
       eventHash: snapHash,
       sourceMode: 'LIVE_MAINNET',
       eventType: 'ACCOUNT_SNAPSHOT',
@@ -180,28 +243,105 @@ export class LockGuardEngine {
         claimableCount: snapshot.claimableBalances.length,
         recentPaymentsCount: snapshot.payments.length,
       },
+    };
+
+    const inserted = [snapshotEvent, ...lockupWarnings, ...sweeper.events]
+      .map((ev) => this.liveLedger.append(ev))
+      .filter((res) => res.inserted);
+
+    this.walletRecords.set(publicKey, {
+      snapshot,
+      sweeper,
+      lockupWarnings,
+      lastOkMs: Date.now(),
+      lastError: null,
     });
+    this._bumpRevision();
 
-    for (const ev of lockupEvents) {
-      await this._sealAndNotify(this.liveLedger, ev);
+    if (notify) {
+      for (const { receipt } of inserted) this._queueNotify(receipt);
+    }
+  }
+
+  /**
+   * Shows a wallet on the screen and, outside preview mode, keeps watching it from now on.
+   * `persist: false` is a one-time look (used for the sample wallet) and never sends a webhook.
+   */
+  async watchAccount(rawPublicKey, options = {}) {
+    const check = validatePublicKey(rawPublicKey);
+    if (!check.ok) {
+      if (check.blockedSecret) {
+        this.state.serverBlockedSecretsCount += 1;
+      }
+      const err = httpError(check.message, 400, check.code);
+      err.blockedSecret = check.blockedSecret;
+      throw err;
     }
 
-    for (const ev of sweeperEval.events) {
-      await this._sealAndNotify(this.liveLedger, ev);
+    const { publicKey } = check;
+    const persist = !this.config.isPreviewMode && options.persist !== false;
+    if (persist && !this.screenKeys.has(publicKey) && !this.settingsKeys.has(publicKey)
+      && this.screenKeys.size >= MAX_SCREEN_WALLETS) {
+      throw httpError(`You can watch up to ${MAX_SCREEN_WALLETS} wallets from this screen. Stop one first.`, 409, 'WATCHLIST_FULL');
     }
 
+    try {
+      await this._checkWallet(publicKey, {
+        bypassBackoff: options.bypassBackoff ?? true,
+        allowedRecipients: options.allowedRecipients,
+        notify: persist || this.monitoredKeys().includes(publicKey),
+      });
+    } catch (err) {
+      // Horizon being down must not stop a valid wallet from being watched; polling retries it.
+      if (!persist || !err.degraded) {
+        if (!this.monitoredKeys().includes(publicKey) && publicKey !== this.state.currentPublicKey) {
+          this.walletRecords.delete(publicKey);
+        }
+        throw err;
+      }
+    }
+
+    if (persist && !this.settingsKeys.has(publicKey)) {
+      this.watchStore.add(publicKey);
+      this.screenKeys.delete(publicKey);
+      this.screenKeys.add(publicKey);
+    }
     if (options.switchMode !== false) {
       this.state.activeMode = 'LIVE_MAINNET';
     }
-    this.state.currentPublicKey = publicKey;
-    this.state.liveSnapshot = snapshot;
-    this.state.liveLockupWarnings = lockupEvents;
-    this.state.liveSweeper = sweeperEval;
+    this._showWallet(publicKey);
 
     if (options.nodeTarget) {
       await this.probeNode(options.nodeTarget);
     }
 
+    return this.getDashboardState();
+  }
+
+  _showWallet(publicKey) {
+    const previous = this.state.currentPublicKey;
+    this.state.currentPublicKey = publicKey;
+    if (previous && previous !== publicKey && !this.monitoredKeys().includes(previous)) {
+      this.walletRecords.delete(previous);
+    }
+    this._bumpRevision();
+  }
+
+  /** Stops watching a wallet that was entered on the screen. */
+  unwatchAccount(rawPublicKey) {
+    const { publicKey } = validatePublicKey(rawPublicKey);
+    if (publicKey && this.settingsKeys.has(publicKey)) {
+      throw httpError('This wallet is set in WATCH_PUBLIC_KEYS. Remove it in the SoloHost settings.', 409, 'SET_IN_SETTINGS');
+    }
+    if (!publicKey || !this.watchStore?.remove(publicKey)) {
+      throw httpError('This wallet is not being watched.', 404, 'NOT_WATCHED');
+    }
+    this.screenKeys.delete(publicKey);
+    this.walletRecords.delete(publicKey);
+    if (this.state.currentPublicKey === publicKey) {
+      this.state.currentPublicKey = this.monitoredKeys().at(-1) ?? null;
+    }
+    this._bumpRevision();
     return this.getDashboardState();
   }
 
@@ -229,9 +369,10 @@ export class LockGuardEngine {
     });
 
     this.state.liveNodeProbe = result;
+    this._bumpRevision();
     const nodeEvents = this.nodeTracker.evaluate(result, { sourceMode: 'LIVE_MAINNET' });
     for (const ev of nodeEvents) {
-      await this._sealAndNotify(this.liveLedger, ev);
+      this._sealAndNotify(this.liveLedger, ev);
     }
     return result;
   }
@@ -375,7 +516,48 @@ export class LockGuardEngine {
     };
   }
 
+  _describeWallet(publicKey) {
+    const record = this.walletRecords.get(publicKey) ?? {};
+    const ageMs = record.lastOkMs ? Date.now() - record.lastOkMs : null;
+    const staleAfterMs = (this.effectivePollSec() * 2 + 15) * 1000;
+    let check = 'OK';
+    if (record.lastError) check = 'FAILED';
+    else if (ageMs === null) check = 'PENDING';
+    else if (ageMs > staleAfterMs) check = 'STALE';
+    const drain = record.sweeper?.status === 'ALERT' ? record.sweeper.peakWindow : null;
+
+    return {
+      publicKey,
+      monitored: this.monitoredKeys().includes(publicKey),
+      source: this.settingsKeys.has(publicKey) ? 'settings' : (this.screenKeys.has(publicKey) ? 'screen' : null),
+      check,
+      lastError: record.lastError ?? null,
+      lastOkAgeMs: ageMs,
+      staleAfterMs,
+      drain: drain && {
+        outflowTotalPi: drain.outflowTotalPi,
+        ratioPct: drain.ratioPct,
+        windowEnd: drain.windowEnd,
+      },
+    };
+  }
+
+  /** What is really being watched right now. Every status text on the screen comes from this. */
+  getWatchStatus() {
+    const current = this.state.currentPublicKey;
+    return {
+      revision: this.revisionId(),
+      isPreviewMode: this.config.isPreviewMode,
+      pollIntervalSec: this.effectivePollSec(),
+      current: current ? this._describeWallet(current) : null,
+      wallets: this.monitoredKeys().map((key) => this._describeWallet(key)),
+      invalidSettingsKeys: this.config.isPreviewMode ? 0 : this.invalidSettingsKeys,
+      webhook: { configured: Boolean(this.config.webhookUrl), ...this.webhookStatus },
+    };
+  }
+
   getDashboardState() {
+    const live = this.walletRecords.get(this.state.currentPublicKey) ?? {};
     const mode = this.state.activeMode;
     const isReplay = mode === 'SIMULATED_REPLAY' && this.state.replayResult !== null;
     const activeLedger = isReplay ? this.replayLedger : this.liveLedger;
@@ -398,9 +580,10 @@ export class LockGuardEngine {
         persistence: this.config.isPreviewMode ? '0 bytes on disk (stateless in-memory)' : 'SQLite named volume (/data/lockguard.db)',
       },
       horizon: isReplay ? this.state.replayResult.horizonHealth : this.horizon.getHealth(),
-      snapshot: isReplay ? this.state.replayResult.snapshot : this.state.liveSnapshot,
-      sweeper: isReplay ? this.state.replayResult.sweeper : this.state.liveSweeper,
-      lockupWarnings: isReplay ? [] : this.state.liveLockupWarnings,
+      watch: this.getWatchStatus(),
+      snapshot: isReplay ? this.state.replayResult.snapshot : (live.snapshot ?? null),
+      sweeper: isReplay ? this.state.replayResult.sweeper : (live.sweeper ?? IDLE_SWEEPER),
+      lockupWarnings: isReplay ? [] : (live.lockupWarnings ?? []),
       nodeProbe: isReplay ? this.state.replayResult.nodeProbe : this.state.liveNodeProbe,
       replayScenarios: isReplay ? this.state.replayResult.scenarios : [],
       verification,

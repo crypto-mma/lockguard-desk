@@ -83,7 +83,7 @@ export function evaluateLockupRules(snapshot, options = {}) {
 
 /**
  * Evaluates ALL outgoing payments using a chronological sliding window (default 60 minutes).
- * Detects peak rapid outflow >= thresholdPct (default 85%) of pre-window available balance
+ * Detects the newest rapid outflow >= thresholdPct (default 85%) of pre-window available balance
  * directed to recipient(s) outside ALLOWED_RECIPIENTS, even if followed hours later by
  * small benign transactions.
  */
@@ -131,18 +131,22 @@ export function evaluateSweeperRule(snapshot, options = {}) {
   const windowMs = windowMinutes * 60 * 1000;
   const currentAvail = Math.max(0, Number(snapshot.availableBalance) || 0);
 
-  // Suffix sum of ALL outgoing amounts occurring after timestamp t (for pre-window balance estimation)
-  const suffixOutgoingAfter = (endTsMs, endId) => {
-    let sum = 0;
-    for (let k = allOutgoing.length - 1; k >= 0; k -= 1) {
-      const p = allOutgoing[k];
-      if (p.tsMs > endTsMs || (p.tsMs === endTsMs && endId && p.id > endId)) {
-        sum += p.amount;
-      } else if (p.tsMs < endTsMs) {
-        break;
-      }
-    }
-    return sum;
+  // Outgoing total strictly after the window. The window already holds every unapproved payment
+  // sharing its last timestamp, so those must not be added again: Horizon lists same-second
+  // payments newest first and their order inside that second does not matter here.
+  const outgoingAfter = (endTsMs) =>
+    allOutgoing.reduce((sum, p) => (p.tsMs > endTsMs ? sum + p.amount : sum), 0);
+
+  // The newest window over the threshold wins, so an old drain in the history never hides a new
+  // one. With nothing over the threshold, keep the highest ratio.
+  const isOverThreshold = (w) => w.outflowTotalPi >= minOutflowPi && w.ratioPct >= thresholdPct;
+  const isBetterWindow = (next, current) => {
+    if (!current) return true;
+    const nextHit = isOverThreshold(next);
+    if (nextHit !== isOverThreshold(current)) return nextHit;
+    if (nextHit && next.windowEnd !== current.windowEnd) return next.windowEnd > current.windowEnd;
+    if (next.ratioPct !== current.ratioPct) return next.ratioPct > current.ratioPct;
+    return next.outflowTotalPi > current.outflowTotalPi;
   };
 
   let best = null;
@@ -159,32 +163,26 @@ export function evaluateSweeperRule(snapshot, options = {}) {
     const windowStartMs = slice[0].tsMs;
     const lastTx = slice[slice.length - 1];
     const windowEndMs = lastTx.tsMs;
-    const outflowAfterWindow = suffixOutgoingAfter(windowEndMs, lastTx.id);
-    const preBalance = currentAvail + outflowAfterWindow + runningTotal;
+    const preBalance = currentAvail + outgoingAfter(windowEndMs) + runningTotal;
     const ratioPct = preBalance > 0 ? Number(((runningTotal / preBalance) * 100).toFixed(2)) : 0;
 
-    if (
-      !best ||
-      ratioPct > best.ratioPct ||
-      (ratioPct === best.ratioPct && runningTotal > best.outflowTotalPi)
-    ) {
-      best = {
-        windowStart: new Date(windowStartMs).toISOString(),
-        windowEnd: new Date(windowEndMs).toISOString(),
-        outflowTotalPi: Number(runningTotal.toFixed(7)),
-        preBalancePi: Number(preBalance.toFixed(7)),
-        ratioPct,
-        paymentIds: slice.map((p) => p.id || p.transactionHash || ''),
-        recipients: [...new Set(slice.map((p) => p.to).filter(Boolean))],
-        txCount: slice.length,
-        latestTx: lastTx,
-      };
-    }
+    const candidate = {
+      windowStart: new Date(windowStartMs).toISOString(),
+      windowEnd: new Date(windowEndMs).toISOString(),
+      outflowTotalPi: Number(runningTotal.toFixed(7)),
+      preBalancePi: Number(preBalance.toFixed(7)),
+      ratioPct,
+      paymentIds: slice.map((p) => p.id || p.transactionHash || ''),
+      recipients: [...new Set(slice.map((p) => p.to).filter(Boolean))],
+      txCount: slice.length,
+      latestTx: lastTx,
+    };
+    if (isBetterWindow(candidate, best)) best = candidate;
 
     runningTotal -= unauthorized[left].amount;
   }
 
-  if (best && best.outflowTotalPi >= minOutflowPi && best.ratioPct >= thresholdPct) {
+  if (best && isOverThreshold(best)) {
     const topTx = best.latestTx;
     const eventHash = computeEventHash([
       sourceMode,
