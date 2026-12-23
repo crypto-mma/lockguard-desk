@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { SAMPLE_MAINNET_PUBLIC_KEY } from '../src/config.js';
 import { encodeStrKey } from '../src/core/guard.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,16 +47,15 @@ async function waitFor(what, check, timeoutMs) {
 
 const wallets = new Map();
 
-function addWallet() {
-  const key = newKey();
+function addWallet(key = newKey()) {
   wallets.set(key, { balance: 1000, payments: [], requests: 0, isDown: false });
   return key;
 }
 
 /** Takes 950 of 1,000 Pi out of the wallet, split into equal payments in the same second. */
-function drain(key, parts = 1) {
+function drain(key, parts = 1, daysAgo = 0) {
   const wallet = wallets.get(key);
-  const createdAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const createdAt = new Date(Date.now() - daysAgo * 86400_000).toISOString().replace(/\.\d+Z$/, 'Z');
   const thief = newKey();
   wallet.balance = 50;
   wallet.payments = Array.from({ length: parts }, (_, i) => ({
@@ -107,12 +107,15 @@ async function afterNextCheck(key) {
 // ------------------------------------------------------------ webhook receiver
 
 const hooks = [];
+const failuresLeft = new Map(); // path -> how many more times to answer 500
 const receiver = http.createServer((req, res) => {
   let body = '';
   req.on('data', (chunk) => { body += chunk; });
   req.on('end', () => {
-    hooks.push({ path: req.url, atMs: Date.now(), payload: JSON.parse(body) });
-    res.end('ok');
+    const isFailing = failuresLeft.get(req.url) > 0;
+    if (isFailing) failuresLeft.set(req.url, failuresLeft.get(req.url) - 1);
+    hooks.push({ path: req.url, atMs: Date.now(), status: isFailing ? 500 : 200, payload: JSON.parse(body) });
+    res.writeHead(isFailing ? 500 : 200).end();
   });
 });
 
@@ -305,10 +308,12 @@ async function setUp(name, { settings, isPreview = false } = {}) {
 const cases = {
   'Both settings blank': async () => {
     const { page } = await setUp('blank');
+    await waitForPill(page, /^SAMPLE WALLET . NOT WATCHED$/, 8000);
+    await page.capture('sample-wallet');
     const key = addWallet();
     await page.enterWallet(key);
     const normal = await waitForPill(page, /^WATCHING/, 8000);
-    expect(/Outside alerts are off/.test(normal.notice), `notice said: ${normal.notice}`);
+    expect(/^Alerts show on this screen only/.test(normal.notice), `notice said: ${normal.notice}`);
     await page.capture('alerts-off');
     const result = await drainAndMeasure(page, key, 'blank');
     expect(result.webhookCount === 0, 'a webhook arrived without a webhook setting');
@@ -327,7 +332,7 @@ const cases = {
     const key = addWallet();
     const { page } = await setUp('both', { settings: { WATCH_PUBLIC_KEYS: key, WEBHOOK_URL: webhookFor('both') } });
     const normal = await waitForPill(page, /^WATCHING/, 8000);
-    expect(/Outside alerts are on/.test(normal.notice), `notice said: ${normal.notice}`);
+    expect(/^Alerts show here and go to your webhook/.test(normal.notice), `notice said: ${normal.notice}`);
     expect(normal.badge === 'Ready', `readiness badge said: ${normal.badge}`);
     await page.capture('normal');
     const result = await drainAndMeasure(page, key, 'both');
@@ -380,6 +385,35 @@ const cases = {
     await waitForPill(page, /^SAMPLE ALERT/, 5000);
     return drainAndMeasure(page, key, 'sample-open');
   },
+  'Webhook answers 500 twice, then 200': async () => {
+    const key = addWallet();
+    failuresLeft.set('/retry', 2);
+    const { page } = await setUp('retry', { settings: { WATCH_PUBLIC_KEYS: key, WEBHOOK_URL: webhookFor('retry') } });
+    await waitForPill(page, /^WATCHING/, 8000);
+    const { alertMs } = await drainAndMeasure(page, key, 'retry');
+    const failed = await page.read();
+    expect(/^The last alert could not be delivered/.test(failed.notice), `notice said: ${failed.notice}`);
+    await page.capture('delivery-failed');
+    await waitFor('delivery', () => hooksFor('retry').some((h) => h.status === 200), POLL_SEC * 2000 + 5000);
+    await sleep(POLL_SEC * 1000 + 2000);
+    const statuses = hooksFor('retry').map((h) => h.status);
+    expect(statuses.join() === '500,500,200', `webhook answers: ${statuses}`);
+    expect(/^Alerts show here and go to your webhook\. Last one delivered/.test((await page.read()).notice), 'the screen still shows a failure');
+    return { alertMs, webhook: 'arrived, 1 message, on the 3rd try', note: 'screen said that the alert could not be delivered, then that it was' };
+  },
+  'Drain from 21 days ago': async () => {
+    const { page } = await setUp('old', { settings: { WEBHOOK_URL: webhookFor('old') } });
+    const key = addWallet();
+    drain(key, 1, 21);
+    await page.enterWallet(key);
+    const screen = await waitForPill(page, /^ALERT . 95\.00% SENT OUT ON [A-Z]{3} \d+, \d{4}$/, 8000);
+    expect(/sent out on [A-Z][a-z]{2} \d+, \d{4}$/.test(screen.watching), `status card said: ${screen.watching}`);
+    const day = new Date(Date.now() - 21 * 86400_000).toISOString().slice(0, 10);
+    const [hook] = await waitFor('webhook', () => hooksFor('old').length > 0 && hooksFor('old'), 5000);
+    expect(hook.payload.content.includes(`last payment ${day}`), `webhook said: ${hook.payload.content}`);
+    await page.capture('old-drain');
+    return { alertMs: null, alert: 'shown at once, with its date', webhook: 'arrived, 1 message, with its date' };
+  },
   'Horizon stops answering': async () => {
     const { page } = await setUp('horizon-down');
     const key = addWallet();
@@ -400,6 +434,7 @@ let chrome;
 let failed = 0;
 try {
   fs.mkdirSync(SHOTS, { recursive: true });
+  addWallet(SAMPLE_MAINNET_PUBLIC_KEY);
   await Promise.all([listen(horizon), listen(receiver)]);
   chrome = await startChrome();
   console.log(`Polling every ${POLL_SEC}s. Each drain moves 950 of 1,000 Pi right after a check, the slowest moment.\n`);
@@ -415,7 +450,7 @@ try {
   console.log('| Case | Result | Drain to alert on screen | Webhook | Note |');
   console.log('| --- | --- | --- | --- | --- |');
   for (const row of rows) {
-    const alert = row.alertMs ? `${(row.alertMs / 1000).toFixed(1)}s` : 'no alert';
+    const alert = row.alertMs ? `${(row.alertMs / 1000).toFixed(1)}s` : row.alert ?? 'no alert';
     console.log(`| ${row.name} | ${row.ok ? 'PASS' : 'FAIL'} | ${alert} | ${row.webhook ?? '-'} | ${row.note ?? ''} |`);
   }
   console.log('\nScreen captures (horizontal overflow):');

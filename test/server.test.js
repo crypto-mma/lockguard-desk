@@ -297,12 +297,12 @@ test('healthz version and Stitch Obsidian Vault UI HTML contract (zero CDN, zero
 
     const html = await (await fetch(`${base}/`)).text();
     assert.ok(html.includes('Rescue Desk'), 'Expected Rescue Desk tab');
-    assert.ok(html.includes('D-7 Checklist'), 'Expected D-7 Checklist tab');
+    assert.ok(html.includes('data-nav="checklist">Checklist<'), 'Expected Checklist tab');
     assert.ok(html.includes('Sweeper Risk Lab'), 'Expected Sweeper Risk Lab tab');
     assert.ok(html.includes('id="quick-key-input"'), 'Expected the wallet address input on the first screen');
     assert.ok(!/GUARD ARMED|Watchtower Active|Alert Armed/i.test(html), 'Initial HTML must not claim that a wallet is being watched');
     assert.ok(html.includes('id="countdown-clock"'), 'Expected single-line countdown clock');
-    assert.ok(html.includes('Sweeper Defense Readiness'), 'Expected Sweeper Defense Readiness card');
+    assert.ok(html.includes('Wallet Watch Status'), 'Expected Wallet Watch Status card');
     assert.ok(html.includes('Tracked Claimable Balances'), 'Expected Tracked Claimable Balances table');
     assert.ok(html.includes('Zero private keys stored in browser. Read-only watchtower.'), 'Expected honest watch-only label');
     assert.ok(html.includes('/sample-snapshot.js'), 'Expected verified sample snapshot preload script');

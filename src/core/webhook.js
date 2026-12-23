@@ -4,6 +4,7 @@
 
 import { DEFAULT_EXPLORER_BASE, SAMPLE_MAINNET_PUBLIC_KEY } from '../config.js';
 import { canonicalJson, computeReceiptHash, GENESIS_HASH } from './ledger.js';
+import { formatUtcMinute } from './rules.js';
 
 export const ZERO_SECRET_NOTICE = 'Zero-Secret: 0 bytes of seed/passphrase/secret material';
 
@@ -51,7 +52,7 @@ export function buildSamplePreviewReceipt(options = {}) {
     eventType: 'SWEEPER_ALERT',
     severity: 'ALERT',
     publicKey,
-    summary: 'Sample simulated sweeper alert: 912.50 Pi (91.25% of pre-window balance) sent to 1 non-allowlisted address',
+    summary: `Sample simulated sweeper alert: 912.50 Pi (91.25% of pre-window balance) sent to 1 non-allowlisted address, last payment ${formatUtcMinute(createdAt)}`,
     explorerUrl,
     metadata: {
       samplePreview: true,

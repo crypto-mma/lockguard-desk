@@ -515,6 +515,7 @@ if (isMain) {
   const shutdown = () => {
     stop();
     server.close(() => process.exit(0));
+    server.closeAllConnections(); // an open page keeps a request waiting and would hold up the exit
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);

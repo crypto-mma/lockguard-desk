@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LockGuard Desk - Pi Network Sweeper Defense &amp; Claimable Balance Rescue Desk</title>
+  <title>LockGuard Desk - Pi Unlock Dates and Wallet Alerts</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -32,7 +32,7 @@
       <!-- Center (Desktop) / Row 2 (Mobile): 3 Primary Tabs -->
       <nav aria-label="Primary Navigation" class="nav-tabs" role="tablist">
         <button type="button" id="tab-rescue" class="nav-tab active" role="tab" aria-selected="true" aria-controls="panel-rescue" data-nav="rescue">Rescue Desk</button>
-        <button type="button" id="tab-checklist" class="nav-tab" role="tab" aria-selected="false" aria-controls="panel-checklist" data-nav="checklist">D-7 Checklist</button>
+        <button type="button" id="tab-checklist" class="nav-tab" role="tab" aria-selected="false" aria-controls="panel-checklist" data-nav="checklist">Checklist</button>
         <button type="button" id="tab-lab" class="nav-tab" role="tab" aria-selected="false" aria-controls="panel-lab" data-nav="lab">Sweeper Risk Lab</button>
       </nav>
 
@@ -40,7 +40,7 @@
       <div class="topbar-right">
         <button type="button" id="topbar-wallet-pill" class="wallet-mono-pill mono" title="Enter another Pi Mainnet wallet">
           <span class="wallet-mono-dot" aria-hidden="true"></span>
-          <span id="topbar-wallet-key">GBKIF7...CGNG</span>
+          <span id="topbar-wallet-key">Sample: GBKIF7...CGNG</span>
         </button>
         <button type="button" id="arm-rescue-btn" class="btn-checklist-cta">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -68,17 +68,17 @@
 
     <!-- Tab 1: Rescue Desk -->
     <div id="panel-rescue" class="tab-panel" role="tabpanel" aria-labelledby="tab-rescue">
-      <h1 class="product-headline">For Pi holders: see when your locked Pi unlocks and get an alert if your wallet is drained fast.</h1>
+      <h1 class="product-headline">For Pi holders: see when your locked Pi unlocks and get an alert if a large share of your wallet is sent out within an hour.</h1>
 
       <!-- Hero Split Workspace (7 cols / 5 cols = 58.3% / 41.7% asymmetric split) -->
-      <section class="hero-grid" aria-label="Unlock Countdown and Sweeper Defense Readiness">
+      <section class="hero-grid" aria-label="Unlock countdown and wallet watch status">
         <!-- Left 7 cols: Obsidian Vault Countdown Stage -->
         <article id="lockups" class="obsidian-stage">
           <!-- Eyebrow Row -->
           <div class="obsidian-eyebrow">
             <div class="eyebrow-left mono">
               <span class="eyebrow-dot" id="hero-eyebrow-dot" aria-hidden="true"></span>
-              <span id="hero-eyebrow-label">NEXT PRIORITY UNLOCK &middot; TRANCHE #01</span>
+              <span id="hero-eyebrow-label">UNLOCK COUNTDOWN</span>
             </div>
             <div id="hero-guard-pill" class="obsidian-guard-pill is-neutral">
               <span id="hero-guard-dot" class="guard-dot" aria-hidden="true"></span>
@@ -110,35 +110,32 @@
           <!-- Massive 1-Line Tabular Countdown + Real Balance -->
           <div class="obsidian-clock-band">
             <div class="clock-col">
-              <div id="countdown-kicker" class="clock-kicker">NEXT UNLOCK WINDOW</div>
+              <div id="countdown-kicker" class="clock-kicker">NEXT UNLOCK</div>
               <div id="countdown-clock" class="countdown-clock mono tabular-nums">2d 02:33:17</div>
             </div>
             <div class="balance-col">
               <div id="hero-unlock-amount" class="hero-unlock-amount tabular-nums">98.55 Pi</div>
               <div id="hero-wallet-sub" class="hero-wallet-sub mono">
-                <span class="nowrap">Wallet: <a id="explorer-account-link" class="obsidian-inline-link" href="https://blockexplorer.minepi.com/mainnet/account/GBKIF7SEHC5H2GQ4I3HMAN3L4X3WJA6ONPTSM3LXFQWDWWQTCFKNCGNG" target="_blank" rel="noopener noreferrer">GBKIF7...CGNG</a></span> <span class="sub-sep" aria-hidden="true">&middot;</span> <span id="hero-avail-pi" class="tabular-nums nowrap">1,141.53 Pi available</span>
+                <span class="nowrap"><span id="hero-wallet-label">Sample wallet</span>: <a id="explorer-account-link" class="obsidian-inline-link" href="https://blockexplorer.minepi.com/mainnet/account/GBKIF7SEHC5H2GQ4I3HMAN3L4X3WJA6ONPTSM3LXFQWDWWQTCFKNCGNG" target="_blank" rel="noopener noreferrer">GBKIF7...CGNG</a></span>
+                <span id="hero-avail-pi" class="tabular-nums nowrap">1,141.53 Pi available</span>
               </div>
             </div>
           </div>
 
-          <!-- 4-Tile Visual Rescue Timeline Rail + Live Horizon Telemetry Sparkline -->
+          <!-- 4-tile unlock timeline -->
           <div class="obsidian-middle">
             <div class="timeline-rail" id="rescue-timeline-rail" aria-label="Unlock rescue milestones">
               <div class="timeline-tile is-done" data-stage="d7">
-                <div class="tile-code mono">D-7</div>
                 <div class="tile-label">Within 7 days</div>
               </div>
               <div class="timeline-tile is-active" data-stage="d3">
-                <div class="tile-code mono">D-3</div>
                 <div class="tile-label">Within 3 days</div>
               </div>
               <div class="timeline-tile" data-stage="d1">
-                <div class="tile-code mono">D-1</div>
                 <div class="tile-label">Within 1 day</div>
               </div>
               <div class="timeline-tile" data-stage="t0">
-                <div class="tile-code mono">T-0</div>
-                <div class="tile-label">Unlocks</div>
+                <div class="tile-label">Last hour</div>
               </div>
             </div>
           </div>
@@ -151,16 +148,16 @@
           </div>
         </article>
 
-        <!-- Right 5 cols: Sweeper Defense Readiness Inspector -->
-        <aside id="readiness-card" class="vault-card readiness-card" aria-label="Sweeper Defense Readiness">
+        <!-- Right 5 cols: Wallet Watch Status -->
+        <aside id="readiness-card" class="vault-card readiness-card" aria-label="Wallet Watch Status">
           <div>
             <!-- Header + Radial Score Ring -->
             <div class="readiness-head">
               <div>
-                <h2 class="card-title">Sweeper Defense Readiness</h2>
+                <h2 class="card-title">Wallet Watch Status</h2>
                 <p class="card-sub">What is working right now</p>
               </div>
-              <div class="readiness-ring-wrap" aria-label="Defense readiness score">
+              <div class="readiness-ring-wrap" aria-label="How many of the five checks are fine">
                 <div class="ring-box">
                   <svg class="ring-svg" viewBox="0 0 36 36" aria-hidden="true">
                     <circle class="ring-track" cx="18" cy="18" r="15.5" fill="none" stroke-width="3"></circle>
@@ -172,7 +169,7 @@
               </div>
             </div>
 
-            <!-- 5-Row Vertical Checklist (Live-wired & synced with D-7 Checklist tab) -->
+            <!-- 5-Row Vertical Checklist (Live-wired & synced with the Checklist tab) -->
             <div id="readiness-rows" class="readiness-list"></div>
           </div>
 
@@ -191,7 +188,7 @@
       <section id="tranches-section" class="vault-card tranches-card" aria-label="Tracked Claimable Balances">
         <div class="tranches-header">
           <div class="tranches-title-group">
-            <h2 id="tranches-title" class="card-title tabular-nums">Tracked Claimable Balances (14 Tranches &middot; 1,980.96 Pi Total)</h2>
+            <h2 id="tranches-title" class="card-title tabular-nums">Tracked Claimable Balances (14 Balances &middot; 1,980.96 Pi Total)</h2>
             <div class="filter-pills" id="tranche-filters" role="group" aria-label="Filter claimable balances">
               <button type="button" class="filter-pill is-active" data-filter="all" id="filter-all-btn">All 14</button>
               <button type="button" class="filter-pill" data-filter="priority" id="filter-priority-btn">Priority 5</button>
@@ -208,7 +205,7 @@
           <table class="tranches-table">
             <thead>
               <tr>
-                <th>Tranche ID</th>
+                <th>Balance ID</th>
                 <th>Unlock Window (UTC)</th>
                 <th class="text-right">Amount (Pi)</th>
                 <th>Guard Status</th>
@@ -233,11 +230,11 @@
       </div>
     </div>
 
-    <!-- Tab 2: D-7 Checklist -->
+    <!-- Tab 2: Checklist -->
     <div id="panel-checklist" class="tab-panel" role="tabpanel" aria-labelledby="tab-checklist" hidden>
       <div class="panel-header-row">
         <div>
-          <h1 class="panel-title">D-7 Pre-Unlock Rescue Checklist</h1>
+          <h1 class="panel-title">Unlock Checklist</h1>
           <p class="panel-lead">Prepare for your next Pi Mainnet unlock window without exposing a passphrase. Each line shows what LockGuard Desk is really doing right now.</p>
         </div>
         <div class="panel-score-pill">
@@ -246,7 +243,7 @@
       </div>
 
       <section class="checklist-grid">
-        <!-- Left: Interactive D-7 Pre-Unlock Steps -->
+        <!-- Left: Pre-Unlock Steps -->
         <article class="vault-card section-card">
           <div class="card-head-row">
             <div>
@@ -324,7 +321,7 @@
           <table class="vault-table">
             <thead>
               <tr>
-                <th>Tranche / Amount</th>
+                <th>Balance</th>
                 <th>Predicate</th>
                 <th>Unlock Time (UTC)</th>
                 <th>Remaining</th>

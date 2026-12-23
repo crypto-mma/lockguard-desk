@@ -20,6 +20,17 @@
     return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
   }
 
+  function formatDay(iso) {
+    const d = new Date(iso);
+    return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+  }
+
+  /** "95.00% sent out in 60 min", or with its date once the drain is more than a day old. */
+  function describeDrain(drain, nowMs = Date.now()) {
+    const isOld = nowMs - Date.parse(drain.windowEnd) > 24 * 3600 * 1000;
+    return `${drain.ratioPct.toFixed(2)}% sent out ${isOld ? `on ${formatDay(drain.windowEnd)}` : 'in 60 min'}`;
+  }
+
   function formatAge(ms) {
     const sec = Math.max(0, Math.round(ms / 1000));
     if (sec < 90) return `${sec}s ago`;
@@ -29,15 +40,16 @@
 
   function describeWebhook(webhook) {
     if (!webhook?.configured) {
-      return { tone: 'off', text: 'Outside alerts are off because no webhook is set. Warnings show on this screen only.' };
+      return { tone: 'off', text: 'Alerts show on this screen only. To get them elsewhere, add a Discord, Slack or JSON webhook in the settings.' };
     }
-    if (webhook.lastOk === false) {
-      return { tone: 'bad', text: `The last webhook message was not delivered. ${webhook.lastError || ''} Check WEBHOOK_URL in the settings.` };
+    if (webhook.lastOk === false || webhook.waitingForRetry > 0) {
+      const next = webhook.waitingForRetry > 0 ? 'Trying again at the next check.' : 'Check WEBHOOK_URL in the settings.';
+      return { tone: 'bad', text: `The last alert could not be delivered. ${webhook.lastError ? `${webhook.lastError}. ` : ''}${next}` };
     }
     if (webhook.lastOk === true) {
-      return { tone: 'on', text: `Outside alerts are on. Last webhook message delivered ${formatUtc(webhook.lastAttemptAt)}.` };
+      return { tone: 'on', text: `Alerts show here and go to your webhook. Last one delivered ${formatUtc(webhook.lastAttemptAt)}.` };
     }
-    return { tone: 'on', text: 'Outside alerts are on. Warnings show here and go to your webhook. None sent yet.' };
+    return { tone: 'on', text: 'Alerts show here and go to your webhook. None sent yet.' };
   }
 
   /**
@@ -67,8 +79,8 @@
     }
 
     if (watch.isPreviewMode) {
-      const preview = { ...base, topbar: 'Preview, no alerts', notice: 'This preview does not send alerts or keep watching your wallet. Alerts work after you install LockGuard Desk on SoloHost.', noticeTone: 'off' };
-      if (current?.drain) return { ...preview, tone: 'alert', pill: `DRAIN FOUND \u00b7 ${current.drain.ratioPct.toFixed(2)}% SENT OUT` };
+      const preview = { ...base, topbar: 'Preview, no alerts', notice: 'This preview does not send alerts or keep watching your wallet. Install LockGuard Desk on SoloHost to get alerts on its screen and through a Discord, Slack or JSON webhook.', noticeTone: 'off' };
+      if (current?.drain) return { ...preview, tone: 'alert', pill: `DRAIN FOUND \u00b7 ${describeDrain(current.drain).toUpperCase()}` };
       return { ...preview, tone: 'neutral', pill: 'PREVIEW \u00b7 NO ALERTS' };
     }
 
@@ -77,7 +89,7 @@
         ...base,
         isWatching: current.monitored && isHealthy,
         tone: 'alert',
-        pill: `ALERT \u00b7 ${current.drain.ratioPct.toFixed(2)}% SENT OUT IN 60 MIN`,
+        pill: `ALERT \u00b7 ${describeDrain(current.drain).toUpperCase()}`,
         topbar: isHealthy ? 'Drain alert' : 'Drain alert, last check failed',
       };
     }
@@ -87,8 +99,8 @@
         tone: 'neutral',
         pill: 'SAMPLE WALLET \u00b7 NOT WATCHED',
         topbar: count > 0 ? watchingLabel : 'No wallet watched yet',
-        notice: invalid > 0 ? channel.text : 'This is a sample wallet. Enter your address to start watching it.',
-        noticeTone: invalid > 0 ? 'bad' : 'off',
+        notice: channel.tone === 'bad' ? channel.text : 'This is a sample wallet. Enter your address to get alerts on this screen, or through a Discord, Slack or JSON webhook.',
+        noticeTone: channel.tone === 'bad' ? 'bad' : 'off',
       };
     }
     if (current.check === 'FAILED') {
@@ -134,5 +146,5 @@
     return { tone: 'neutral', text: 'Not watching' };
   }
 
-  global.LockGuardStatus = { describeWatch, describeReadiness, listDrains, formatAge };
+  global.LockGuardStatus = { describeWatch, describeReadiness, describeDrain, listDrains, formatAge };
 })(globalThis);

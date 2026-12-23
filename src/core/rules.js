@@ -24,6 +24,11 @@ export function classifyLockupTier(secondsUntilUnlock, warnHours = 24) {
   return null;
 }
 
+/** 2026-12-23T09:31:00.000Z -> 2026-12-23 09:31 UTC */
+export function formatUtcMinute(iso) {
+  return `${iso.slice(0, 16).replace('T', ' ')} UTC`;
+}
+
 /**
  * Evaluates claimable balances for upcoming lockup unlocks.
  */
@@ -199,7 +204,7 @@ export function evaluateSweeperRule(snapshot, options = {}) {
       eventType: 'SWEEPER_ALERT',
       severity: 'ALERT',
       publicKey: snapshot.publicKey,
-      summary: `Sweeper outflow detected: ${best.outflowTotalPi.toFixed(2)} Pi (${best.ratioPct}% of pre-window balance) sent to ${best.recipients.length} non-allowlisted address(es)`,
+      summary: `Sweeper outflow detected: ${best.outflowTotalPi.toFixed(2)} Pi (${best.ratioPct}% of pre-window balance) sent to ${best.recipients.length} non-allowlisted address(es), last payment ${formatUtcMinute(best.windowEnd)}`,
       timestamp: topTx.createdAt || snapshot.fetchedAt,
       explorerUrl: topTx.explorerUrl || snapshot.explorerAccountUrl,
       metadata: {

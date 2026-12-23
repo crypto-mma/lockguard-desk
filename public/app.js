@@ -47,6 +47,7 @@
     countdownKicker: document.getElementById('countdown-kicker'),
     countdownClock: document.getElementById('countdown-clock'),
     heroUnlockAmount: document.getElementById('hero-unlock-amount'),
+    heroWalletLabel: document.getElementById('hero-wallet-label'),
     explorerLink: document.getElementById('explorer-account-link'),
     heroAvailPi: document.getElementById('hero-avail-pi'),
     timelineTiles: Array.from(document.querySelectorAll('#rescue-timeline-rail .timeline-tile')),
@@ -79,7 +80,7 @@
     next7dAmount: document.getElementById('next-7d-amount'),
     tranchesTbody: document.getElementById('tranches-tbody'),
 
-    // Tab 2: D-7 Checklist
+    // Tab 2: Checklist
     checklistScoreBadge: document.getElementById('checklist-score-badge'),
     checklistRunReplayBtn: document.getElementById('checklist-run-replay-btn'),
     interactiveChecklist: document.getElementById('interactive-checklist'),
@@ -423,25 +424,27 @@
     const warnHours = Number(appState?.runtime?.lockupWarnHours) || 24;
     const { isWatching } = currentGuardView();
     const hasWebhook = Boolean(watchStatus?.webhook?.configured);
+    const withinWarn = warnHours === 24 ? 'Within 1 day' : `Within ${warnHours} hours`;
     const labels = isWatching
       ? {
-          d7: 'Added to receipts',
+          d7: 'Within 7 days',
           d3: 'Within 3 days',
-          d1: hasWebhook ? 'Hourly warning to your webhook' : 'Warning on this screen',
-          t0: hasWebhook ? 'Last-hour alert to your webhook' : 'Last-hour alert on this screen',
+          d1: `${withinWarn}: ${hasWebhook ? 'hourly webhook warning' : 'warning on this screen'}`,
+          t0: `Last hour: ${hasWebhook ? 'webhook alert' : 'alert on this screen'}`,
         }
-      : { d7: 'Within 7 days', d3: 'Within 3 days', d1: warnHours === 24 ? 'Within 1 day' : `Within ${warnHours} hours`, t0: 'Unlocks' };
+      : { d7: 'Within 7 days', d3: 'Within 3 days', d1: withinWarn, t0: 'Last hour' };
 
-    let activeStage = remSec > 7 * 86400 ? null : 'd7';
+    const hasUnlock = Number.isFinite(remSec);
+    let activeStage = hasUnlock && remSec <= 7 * 86400 ? 'd7' : null;
     let doneStages = new Set();
 
-    if (remSec === null || remSec === undefined || remSec <= 3600) {
+    if (hasUnlock && remSec <= 3600) {
       activeStage = 't0';
       doneStages = new Set(['d7', 'd3', 'd1']);
-    } else if (remSec <= warnHours * 3600) {
+    } else if (hasUnlock && remSec <= warnHours * 3600) {
       activeStage = 'd1';
       doneStages = new Set(['d7', 'd3']);
-    } else if (remSec <= 3 * 86400) {
+    } else if (hasUnlock && remSec <= 3 * 86400) {
       activeStage = 'd3';
       doneStages = new Set(['d7']);
     }
@@ -451,7 +454,6 @@
       tile.classList.toggle('is-active', stage === activeStage);
       tile.classList.toggle('is-done', doneStages.has(stage));
       tile.querySelector('.tile-label').textContent = labels[stage];
-      if (stage === 'd1') tile.querySelector('.tile-code').textContent = warnHours === 24 ? 'D-1' : `T-${warnHours}h`;
     }
   }
 
@@ -527,7 +529,7 @@
     });
   }
 
-  // Sweeper Defense Readiness card and D-7 Checklist: the same five live checks
+  // Wallet Watch Status card and Checklist: the same five live checks
   function buildReadinessItems(state) {
     const view = currentGuardView();
     const cbs = state?.snapshot?.claimableBalances || [];
@@ -538,8 +540,8 @@
     const drain = watchStatus?.current?.drain;
 
     let watchSub = isPreview ? 'Off in this preview' : 'Not on for this wallet';
-    if (drain) watchSub = `Drain found: ${drain.ratioPct.toFixed(2)}% sent out in 60 minutes`;
-    else if (view.isWatching) watchSub = `Checked every ${watchStatus.pollIntervalSec}s, alert at ${threshold}% in 60 minutes`;
+    if (drain) watchSub = `Drain found: ${guardStatus.describeDrain(drain)}`;
+    else if (view.isWatching) watchSub = `Checked every ${watchStatus.pollIntervalSec}s, alert if ${threshold}% is sent out within an hour`;
 
     return [
       {
@@ -570,9 +572,9 @@
       },
       {
         id: 'sweeper',
-        title: 'Fast drain watch',
+        title: 'Drain watch',
         sub: watchSub,
-        desc: `Alerts when ${threshold}% or more leaves for unapproved addresses within 60 minutes.`,
+        desc: `Alerts when ${threshold}% or more is sent to unapproved addresses within 60 minutes.`,
         done: view.isWatching,
         statusDone: 'Watching',
         statusPending: drain ? 'Alert' : 'Not watching',
@@ -680,8 +682,8 @@
     if (cb.state === 'LOCKED' && typeof cb.unlockAtEpoch === 'number') {
       const hrs = Math.max(0, cb.unlockAtEpoch - nowEpoch) / 3600;
       if (hrs <= 24) return { label: `T-${Math.max(1, Math.ceil(hrs))}h`, pillClass: 'pill-crimson' };
-      if (hrs <= 72) return { label: 'D-3 Window', pillClass: 'pill-indigo' };
-      if (hrs <= 168) return { label: 'D-7 Window', pillClass: 'pill-indigo' };
+      if (hrs <= 72) return { label: 'Within 3 days', pillClass: 'pill-indigo' };
+      if (hrs <= 168) return { label: 'Within 7 days', pillClass: 'pill-indigo' };
       return { label: 'Scheduled', pillClass: 'pill-neutral' };
     }
     return { label: cb.state || 'Unknown', pillClass: 'pill-neutral' };
@@ -708,7 +710,7 @@
 
     // Header & Filter Counts
     if (els.tranchesTitle) {
-      els.tranchesTitle.textContent = `Tracked Claimable Balances (${cbs.length} Tranche${cbs.length === 1 ? '' : 's'} \u00b7 ${formatNumber(totalPi)} Pi Total)`;
+      els.tranchesTitle.textContent = `Tracked Claimable Balances (${cbs.length} Balance${cbs.length === 1 ? '' : 's'} \u00b7 ${formatNumber(totalPi)} Pi Total)`;
     }
     if (els.filterAllBtn) els.filterAllBtn.textContent = `All ${cbs.length}`;
     if (els.filterPriorityBtn) els.filterPriorityBtn.textContent = `Priority ${priorityList.length}`;
@@ -751,7 +753,7 @@
         if (isFirstPriority && isSweeperAlert) {
           riskHtml = '<span class="risk-cell is-crimson"><span class="risk-dot-crimson" aria-hidden="true"></span>Drain alert</span>';
         } else if (isLocked && cb.rem <= 86400) {
-          riskHtml = `<span class="risk-cell is-crimson"><span class="risk-dot-crimson" aria-hidden="true"></span>T-${Math.max(1, Math.ceil(cb.rem / 3600))}h Imminent</span>`;
+          riskHtml = `<span class="risk-cell is-crimson"><span class="risk-dot-crimson" aria-hidden="true"></span>Within ${Math.max(1, Math.ceil(cb.rem / 3600))}h</span>`;
         } else if (isLocked && cb.rem <= 3 * 86400) {
           riskHtml = '<span class="risk-cell is-indigo">Within 3 days</span>';
         } else if (isPriority) {
@@ -771,7 +773,7 @@
 
         return `
           <tr class="${isFirstPriority ? 'is-priority-top' : ''}" data-category="${category}">
-            <td class="tranche-id-cell mono" data-label="Tranche ID">#${trancheNum} &middot; ${escapeHtml(shortId)}</td>
+            <td class="tranche-id-cell mono" data-label="Balance ID">#${trancheNum} &middot; ${escapeHtml(shortId)}</td>
             <td data-label="Unlock Window (UTC)"><span class="unlock-cell-val">${escapeHtml(utcLabel)}<span class="unlock-rem-muted">${escapeHtml(remLabel)}</span></span></td>
             <td class="text-right tranche-amount-cell mono" data-label="Amount (Pi)">${formatNumber(cb.amount)} ${escapeHtml(cb.asset || 'Pi')}</td>
             <td data-label="Guard Status">${guardBadgeHtml}</td>
@@ -790,7 +792,7 @@
             runFaultReplayAction(btn, { switchToLab: false });
           } else {
             setActiveNav('checklist');
-            showToast(`Inspecting Tranche #${num} (${btn.dataset.tranchePred}) in D-7 Checklist.`);
+            showToast(`Balance #${num} (${btn.dataset.tranchePred}) is in the list on this tab.`);
           }
         });
       }
@@ -1409,7 +1411,10 @@
     // Topbar status & wallet key
     const walletKey = snap?.publicKey || rt.samplePublicKey || sampleHelper?.SAMPLE_KEY || '';
     const explorerUrl = snap?.explorerAccountUrl || `${rt.explorerBase || 'https://blockexplorer.minepi.com/mainnet'}/account/${walletKey}`;
-    if (els.topbarWalletKey) els.topbarWalletKey.textContent = shortKey(walletKey);
+    const isSampleWallet = walletKey === (rt.samplePublicKey || sampleHelper?.SAMPLE_KEY)
+      && !watchStatus?.wallets?.some((w) => w.publicKey === walletKey);
+    els.topbarWalletKey.textContent = `${isSampleWallet ? 'Sample: ' : ''}${shortKey(walletKey)}`;
+    els.heroWalletLabel.textContent = isSampleWallet ? 'Sample wallet' : 'Wallet';
     // Mode switch & Obsidian stage replay border
     els.heroStage.classList.toggle('is-replay', isReplay);
     els.modeLiveBtn.className = isReplay ? 'mode-seg' : 'mode-seg active';
@@ -1437,9 +1442,9 @@
       startCountdownTick();
 
       els.heroEyebrowLabel.textContent = isReplay
-        ? 'SIMULATED REPLAY \u00b7 T-18H UNLOCK ALERT'
-        : (lockupLabel || 'NEXT PRIORITY UNLOCK \u00b7 TRANCHE #01');
-      els.countdownKicker.textContent = isReplay ? 'SIMULATED UNLOCK WINDOW' : 'NEXT UNLOCK WINDOW';
+        ? 'SAMPLE ALERT \u00b7 NOT REAL'
+        : (lockupLabel || 'UNLOCK COUNTDOWN');
+      els.countdownKicker.textContent = isReplay ? 'SAMPLE UNLOCK' : 'NEXT UNLOCK';
       els.heroUnlockAmount.textContent = `${formatNumber(snap.nextUnlock.amount)} Pi`;
     } else {
       activeUnlockEpoch = null;
@@ -1450,10 +1455,10 @@
       } else {
         els.countdownClock.textContent = readyNowCount > 0 ? 'Claimable Now' : 'No Lockups';
         els.heroEyebrowLabel.textContent = readyNowCount > 0
-          ? 'UNLOCK WINDOW REACHED \u00b7 CLAIMABLE NOW'
+          ? 'UNLOCKED \u00b7 CLAIMABLE NOW'
           : 'NO LOCKED BALANCES';
       }
-      els.countdownKicker.textContent = 'NEXT UNLOCK WINDOW';
+      els.countdownKicker.textContent = 'NEXT UNLOCK';
       els.heroUnlockAmount.textContent = snap.isMissing ? '' : `${formatNumber(snap.claimableTotal)} Pi`;
     }
 
@@ -1477,7 +1482,7 @@
     } else {
       const view = currentGuardView();
       els.sweeperHeadline.className = `sweeper-headline${view.isHealthy ? ' sweeper-ok' : ''}`;
-      els.sweeperHeadline.textContent = view.isHealthy ? 'No fast drain found at the last check' : 'No good recent check';
+      els.sweeperHeadline.textContent = view.isHealthy ? 'No drain found at the last check' : 'No good recent check';
       els.sweeperBadge.className = `status-pill ${view.isWatching ? 'pill-emerald' : 'pill-neutral'}`;
       els.sweeperBadge.textContent = view.isWatching ? 'Watching' : 'Not Watching';
 

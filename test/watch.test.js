@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { loadConfig } from '../src/config.js';
 import { encodeStrKey } from '../src/core/guard.js';
@@ -26,16 +30,16 @@ function createFakeHorizon() {
     if (isClaimables) body = { _embedded: { records: [] } };
     return { ok: !wallet.isDown, status: wallet.isDown ? 503 : 200, headers: new Headers(), json: async () => body };
   };
-  const drain = () => {
+  const drain = (endedAt = new Date()) => {
     wallet.balance = 50;
-    wallet.payments = [{ id: '1', type: 'payment', created_at: new Date().toISOString(), from: WALLET, to: THIEF, amount: '950', asset_type: 'native', transaction_hash: 'tx' }];
+    wallet.payments = [{ id: '1', type: 'payment', created_at: endedAt.toISOString(), from: WALLET, to: THIEF, amount: '950', asset_type: 'native', transaction_hash: 'tx' }];
   };
   return { wallet, fetchImpl, drain };
 }
 
-async function withServer(env, fetchImpl, run) {
+async function withServer(env, fetchImpl, run, deps = {}) {
   const config = loadConfig({ PREVIEW_MODE: 'solohost', NODE_PROBE_ENABLED: 'false', ...env });
-  const { server, engine, stop } = createAppServer(config, { fetchImpl });
+  const { server, engine, stop } = createAppServer(config, { fetchImpl, ...deps });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   let cookie = '';
@@ -160,8 +164,8 @@ test('status texts follow the real state and never look normal when a check fail
 
   const fine = describeWatch(watchOf(wallet));
   assert.equal(fine.tone, 'safe');
-  assert.match(fine.notice, /Outside alerts are off .* this screen only/);
-  assert.match(describeWatch(watchOf(wallet, { webhook: { configured: true, lastOk: null } })).notice, /^Outside alerts are on/);
+  assert.match(fine.notice, /^Alerts show on this screen only\. .*Discord, Slack or JSON webhook/);
+  assert.match(describeWatch(watchOf(wallet, { webhook: { configured: true, lastOk: null } })).notice, /^Alerts show here and go to your webhook/);
   assert.equal(describeWatch(watchOf(wallet, { webhook: { configured: true, lastOk: false, lastError: 'x' } })).noticeTone, 'bad');
 
   const notNormal = [
@@ -206,10 +210,102 @@ test('the readiness badge says Ready only while the wallet is watched, checked a
   assert.equal(describeReadiness(null, describeWatch(null)).text, 'Checking');
 });
 
-test('a drain is described as Pi sent out, never as Pi left', () => {
-  const drained = { publicKey: WALLET, monitored: true, check: 'OK', lastOkAgeMs: 0, staleAfterMs: 75_000, drain: { outflowTotalPi: 950, ratioPct: 95, windowEnd: '2026-12-23T09:00:00Z' } };
-  const watch = { isPreviewMode: false, pollIntervalSec: 30, current: drained, wallets: [drained], webhook: {} };
-  assert.equal(describeWatch(watch).pill, 'ALERT \u00b7 95.00% SENT OUT IN 60 MIN');
-  assert.match(describeWatch({ ...watch, isPreviewMode: true }).pill, /95\.00% SENT OUT$/);
-  assert.match(listDrains(watch)[0].text, /^950\.00 Pi \(95\.00% of the balance\) was sent out of /);
+test('a drain is described as Pi sent out, and gets its date once it is over a day old', () => {
+  const hoursAgo = (hours) => new Date(Date.now() - hours * 3600 * 1000).toISOString();
+  const viewOf = (windowEnd, isPreviewMode = false) => {
+    const current = { publicKey: WALLET, monitored: true, check: 'OK', lastOkAgeMs: 0, staleAfterMs: 75_000, drain: { outflowTotalPi: 950, ratioPct: 95, windowEnd } };
+    const watch = { isPreviewMode, pollIntervalSec: 30, current, wallets: [current], webhook: {} };
+    return { pill: describeWatch(watch).pill, strip: listDrains(watch)[0].text };
+  };
+  assert.equal(viewOf(hoursAgo(23)).pill, 'ALERT \u00b7 95.00% SENT OUT IN 60 MIN');
+  assert.doesNotMatch(viewOf(hoursAgo(25)).pill, /IN 60 MIN/);
+  assert.equal(viewOf('2026-01-02T09:00:00Z').pill, 'ALERT \u00b7 95.00% SENT OUT ON JAN 2, 2026');
+  assert.equal(viewOf('2026-01-02T09:00:00Z', true).pill, 'DRAIN FOUND \u00b7 95.00% SENT OUT ON JAN 2, 2026');
+  assert.match(viewOf(hoursAgo(1)).strip, /^950\.00 Pi \(95\.00% of the balance\) was sent out of /);
+});
+
+/** Webhook stand-in that answers with the given statuses in turn, then keeps repeating the last one. */
+function createFakeWebhook(statuses) {
+  const calls = [];
+  const webhookFetch = async (_url, { body }) => {
+    const status = statuses[Math.min(calls.length, statuses.length - 1)];
+    calls.push({ status, payload: JSON.parse(body) });
+    return { ok: status === 200, status };
+  };
+  return { calls, webhookFetch };
+}
+
+async function pollOnce(engine) {
+  await engine._runBackgroundTick();
+  await engine._notifyQueue;
+}
+
+const WEBHOOK_ENV = { WATCH_PUBLIC_KEYS: WALLET, WEBHOOK_URL: 'http://webhook.test/' };
+
+test('a drain alert that fails twice arrives exactly once, also after a restart', async (t) => {
+  const env = { ...WEBHOOK_ENV, DATA_DIR: tempDataDir(t) };
+  const { fetchImpl, drain } = createFakeHorizon();
+  const { calls, webhookFetch } = createFakeWebhook([500, 500, 200]);
+  drain(new Date('2026-12-02T09:31:00Z'));
+
+  await withServer(env, fetchImpl, async ({ engine }) => {
+    await pollOnce(engine);
+    const failed = describeWatch(engine.getWatchStatus());
+    assert.equal(failed.noticeTone, 'bad');
+    assert.match(failed.notice, /^The last alert could not be delivered\. .*HTTP 500.* Trying again/);
+    for (let i = 0; i < 4; i += 1) await pollOnce(engine);
+    assert.deepEqual(calls.map((c) => c.status), [500, 500, 200]);
+    assert.equal(describeWatch(engine.getWatchStatus()).noticeTone, 'on');
+  }, { webhookFetch });
+
+  await withServer(env, fetchImpl, async ({ engine }) => {
+    await pollOnce(engine);
+    assert.equal(calls.length, 3);
+  }, { webhookFetch });
+  assert.match(calls[2].payload.content, /last payment 2026-12-02 09:31 UTC/);
+  assert.match(calls[2].payload.embeds[0].description, /last payment 2026-12-02 09:31 UTC/);
+});
+
+test('a drain alert is given up after 10 failed attempts and the screen keeps saying so', async (t) => {
+  const { fetchImpl, drain } = createFakeHorizon();
+  const { calls, webhookFetch } = createFakeWebhook([500]);
+  drain();
+  await withServer({ ...WEBHOOK_ENV, DATA_DIR: tempDataDir(t) }, fetchImpl, async ({ engine }) => {
+    for (let i = 0; i < 12; i += 1) await pollOnce(engine);
+    assert.equal(calls.length, 10);
+    assert.match(describeWatch(engine.getWatchStatus()).notice, /could not be delivered.*Check WEBHOOK_URL/);
+  }, { webhookFetch });
+});
+
+test('a waiting retry stays visible even when a later message was delivered', () => {
+  const watch = { isPreviewMode: false, current: null, wallets: [], webhook: { configured: true, lastOk: true, waitingForRetry: 1 } };
+  assert.match(describeWatch(watch).notice, /could not be delivered.*Trying again/);
+});
+
+test('the server process ends by itself on SIGTERM while a page is open', async (t) => {
+  const probe = net.createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const { port } = probe.address();
+  probe.close();
+  const child = spawn(process.execPath, ['--no-warnings', 'src/server.js'], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+    env: { PATH: process.env.PATH, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: tempDataDir(t), HORIZON_URL: 'http://127.0.0.1:1' },
+  });
+  t.after(() => child.kill('SIGKILL'));
+  await once(child.stdout, 'data');
+
+  const { watch } = await (await fetch(`http://127.0.0.1:${port}/api/watch/status`)).json();
+  // What an open page does: a request the server answers only when something changes
+  const openPage = net.connect(port, '127.0.0.1');
+  openPage.on('error', () => {});
+  t.after(() => openPage.destroy());
+  await once(openPage, 'connect');
+  openPage.write(`GET /api/watch/status?since=${watch.revision} HTTP/1.1\r\nHost: localhost\r\n\r\n`);
+  await new Promise((resolve) => { setTimeout(resolve, 200); });
+
+  const startedMs = Date.now();
+  child.kill('SIGTERM');
+  const [code] = await once(child, 'exit', { signal: AbortSignal.timeout(3000) });
+  assert.equal(code, 0);
+  assert.ok(Date.now() - startedMs < 3000);
 });

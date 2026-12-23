@@ -23,6 +23,8 @@ import { WatchStore } from './watchlist.js';
 const MAX_SCREEN_WALLETS = 10;
 // Three Horizon requests per wallet and check, inside the 101 requests/min limit.
 const MIN_SEC_PER_WALLET = 4;
+// Drain and unlock alerts that fail are tried once per poll, this many times in total.
+const MAX_WEBHOOK_ATTEMPTS = 10;
 const IDLE_SWEEPER = { status: 'PROTECTED', anomalyCount: 0, maxOutflowRatioPct: 0, events: [] };
 
 function httpError(message, status, code) {
@@ -65,6 +67,7 @@ export class LockGuardEngine {
     this.revision = 0;
     this._revisionWaiters = new Set();
     this._notifyQueue = Promise.resolve();
+    this._undelivered = []; // { receipt, attempt } waiting for the next poll
 
     this.state = {
       activeMode: 'LIVE_MAINNET', // LIVE_MAINNET | SIMULATED_REPLAY
@@ -134,6 +137,7 @@ export class LockGuardEngine {
 
   async _runBackgroundTick() {
     this.state.lastPollAt = new Date().toISOString();
+    for (const { receipt, attempt } of this._undelivered.splice(0)) this._queueNotify(receipt, attempt);
     for (const publicKey of this.monitoredKeys()) {
       try {
         await this._checkWallet(publicKey, { bypassBackoff: false, background: true });
@@ -170,10 +174,18 @@ export class LockGuardEngine {
     });
   }
 
-  async _notify(receipt) {
+  async _notify(receipt, attempt) {
     if (!this.config.webhookUrl || receipt.sourceMode !== 'LIVE_MAINNET') return;
     if (!['ALERT', 'WARN'].includes(receipt.severity)) return;
-    const result = await dispatchWebhook(this.config.webhookUrl, receipt, { fetchImpl: this.webhookFetch });
+    // A late "node down" would be wrong once the node is back, so it keeps its one quick retry only
+    const isRetriedLater = receipt.eventType !== 'NODE_DOWN';
+    const result = await dispatchWebhook(this.config.webhookUrl, receipt, {
+      fetchImpl: this.webhookFetch,
+      maxRetries: isRetriedLater ? 0 : 1,
+    });
+    if (!result.sent && isRetriedLater && attempt < MAX_WEBHOOK_ATTEMPTS) {
+      this._undelivered.push({ receipt, attempt: attempt + 1 });
+    }
     this.webhookStatus = {
       lastAttemptAt: new Date().toISOString(),
       lastOk: result.sent,
@@ -182,8 +194,8 @@ export class LockGuardEngine {
     this._bumpRevision();
   }
 
-  _queueNotify(receipt) {
-    this._notifyQueue = this._notifyQueue.then(() => this._notify(receipt)).catch(() => {});
+  _queueNotify(receipt, attempt = 1) {
+    this._notifyQueue = this._notifyQueue.then(() => this._notify(receipt, attempt)).catch(() => {});
   }
 
   _sealAndNotify(ledger, event) {
@@ -555,7 +567,11 @@ export class LockGuardEngine {
       current: current ? this._describeWallet(current) : null,
       wallets: this.monitoredKeys().map((key) => this._describeWallet(key)),
       invalidSettingsKeys: this.config.isPreviewMode ? 0 : this.invalidSettingsKeys,
-      webhook: { configured: Boolean(this.config.webhookUrl), ...this.webhookStatus },
+      webhook: {
+        configured: Boolean(this.config.webhookUrl),
+        ...this.webhookStatus,
+        waitingForRetry: this._undelivered.length,
+      },
     };
   }
 

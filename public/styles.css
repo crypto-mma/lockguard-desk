@@ -618,6 +618,10 @@ body {
   color: var(--obsidian-muted);
 }
 
+.hero-wallet-sub > span {
+  display: block;
+}
+
 .obsidian-inline-link {
   color: #e2dfff;
   text-decoration: underline;
@@ -657,28 +661,19 @@ body {
   border-color: var(--obsidian-active-border);
 }
 
-.tile-code {
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: 500;
-  color: var(--obsidian-muted);
-}
-
-.timeline-tile.is-done .tile-code {
-  color: var(--emerald-dim);
-}
-
-.timeline-tile.is-active .tile-code {
-  color: var(--primary-fixed);
-  font-weight: 600;
-}
-
 .tile-label {
-  margin-top: 3px;
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
   color: #ffffff;
+}
+
+.timeline-tile.is-done .tile-label {
+  color: var(--emerald-dim);
+}
+
+.timeline-tile.is-active .tile-label {
+  font-weight: 600;
 }
 
 /* Live Horizon Telemetry Sparkline Bar */
@@ -2567,10 +2562,6 @@ body {
   }
 
   .hero-wallet-sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 5px;
     font-size: 11px;
     line-height: 16px;
   }
