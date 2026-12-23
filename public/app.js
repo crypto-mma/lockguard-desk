@@ -426,13 +426,13 @@
     const labels = isWatching
       ? {
           d7: 'Added to receipts',
-          d3: '3 days left',
+          d3: 'Within 3 days',
           d1: hasWebhook ? 'Hourly warning to your webhook' : 'Warning on this screen',
           t0: hasWebhook ? 'Last-hour alert to your webhook' : 'Last-hour alert on this screen',
         }
-      : { d7: '7 days left', d3: '3 days left', d1: warnHours === 24 ? '1 day left' : `${warnHours} hours left`, t0: 'Unlocks' };
+      : { d7: 'Within 7 days', d3: 'Within 3 days', d1: warnHours === 24 ? 'Within 1 day' : `Within ${warnHours} hours`, t0: 'Unlocks' };
 
-    let activeStage = 'd7';
+    let activeStage = remSec > 7 * 86400 ? null : 'd7';
     let doneStages = new Set();
 
     if (remSec === null || remSec === undefined || remSec <= 3600) {
@@ -538,7 +538,7 @@
     const drain = watchStatus?.current?.drain;
 
     let watchSub = isPreview ? 'Off in this preview' : 'Not on for this wallet';
-    if (drain) watchSub = `Drain found: ${drain.ratioPct.toFixed(2)}% left in 60 minutes`;
+    if (drain) watchSub = `Drain found: ${drain.ratioPct.toFixed(2)}% sent out in 60 minutes`;
     else if (view.isWatching) watchSub = `Checked every ${watchStatus.pollIntervalSec}s, alert at ${threshold}% in 60 minutes`;
 
     return [
@@ -600,12 +600,14 @@
     els.readinessRing.setAttribute('stroke-dasharray', RING_CIRCUMFERENCE.toFixed(2));
     els.readinessRing.setAttribute('stroke-dashoffset', offset.toFixed(2));
     els.readinessScoreText.textContent = `${doneCount}/${total}`;
-    els.readinessBadge.textContent = 'Ready';
+    const badge = guardStatus.describeReadiness(watchStatus, currentGuardView(), state.mode === 'SIMULATED_REPLAY');
+    els.readinessBadge.textContent = badge.text;
+    els.readinessBadge.className = `ring-label is-${badge.tone}`;
+    els.readinessRing.setAttribute('class', `ring-progress is-${badge.tone}`);
 
-    els.checklistScoreBadge.textContent = `${doneCount}/${total} Ready`;
-    els.checklistScoreBadge.className = doneCount === total
-      ? 'status-pill pill-emerald tabular-nums'
-      : 'status-pill pill-indigo tabular-nums';
+    els.checklistScoreBadge.textContent = `${doneCount}/${total} \u00b7 ${badge.text}`;
+    const pillByTone = { safe: 'pill-emerald', alert: 'pill-crimson', bad: 'pill-amber', neutral: 'pill-neutral' };
+    els.checklistScoreBadge.className = `status-pill ${pillByTone[badge.tone]} tabular-nums`;
 
     const iconFor = (item) => {
       if (item.isAlert) return SVG_WARN_TRIANGLE;
@@ -1360,7 +1362,7 @@
 
     els.heroGuardPill.className = `obsidian-guard-pill is-${tone}`;
     els.heroGuardText.textContent = isReplay
-      ? `SAMPLE ALERT \u00b7 ${Number(appState.sweeper?.maxOutflowRatioPct || 0).toFixed(2)}% LEFT IN 60 MIN`
+      ? `SAMPLE ALERT \u00b7 ${Number(appState.sweeper?.maxOutflowRatioPct || 0).toFixed(2)}% SENT OUT IN 60 MIN`
       : view.pill;
     els.topbarStatusDot.className = `status-dot is-${tone}${tone === 'safe' ? ' status-dot-pulse' : ''}`;
     els.topbarStatusText.textContent = isReplay ? 'Sample alert, not real' : view.topbar;
@@ -1470,7 +1472,7 @@
       const outPi = pw ? formatNumber(pw.outflowTotalPi) : '';
       const prePi = pw ? formatNumber(pw.preBalancePi) : '';
       els.sweeperDetailLine.innerHTML = pw
-        ? `<strong class="mono">${outPi} Pi</strong> left in one 60-minute window out of <span class="mono">${prePi} Pi</span> pre-window balance (exceeds ${thresholdPct}% threshold).`
+        ? `<strong class="mono">${outPi} Pi</strong> was sent out in one 60-minute window, from a <span class="mono">${prePi} Pi</span> pre-window balance (exceeds ${thresholdPct}% threshold).`
         : `Rapid outflow of ${ratioPct.toFixed(2)}% exceeded the ${thresholdPct}% alert threshold.`;
     } else {
       const view = currentGuardView();

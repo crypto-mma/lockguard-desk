@@ -68,7 +68,7 @@
 
     if (watch.isPreviewMode) {
       const preview = { ...base, topbar: 'Preview, no alerts', notice: 'This preview does not send alerts or keep watching your wallet. Alerts work after you install LockGuard Desk on SoloHost.', noticeTone: 'off' };
-      if (current?.drain) return { ...preview, tone: 'alert', pill: `DRAIN FOUND \u00b7 ${current.drain.ratioPct.toFixed(2)}% LEFT` };
+      if (current?.drain) return { ...preview, tone: 'alert', pill: `DRAIN FOUND \u00b7 ${current.drain.ratioPct.toFixed(2)}% SENT OUT` };
       return { ...preview, tone: 'neutral', pill: 'PREVIEW \u00b7 NO ALERTS' };
     }
 
@@ -77,7 +77,7 @@
         ...base,
         isWatching: current.monitored && isHealthy,
         tone: 'alert',
-        pill: `ALERT \u00b7 ${current.drain.ratioPct.toFixed(2)}% LEFT IN 60 MIN`,
+        pill: `ALERT \u00b7 ${current.drain.ratioPct.toFixed(2)}% SENT OUT IN 60 MIN`,
         topbar: isHealthy ? 'Drain alert' : 'Drain alert, last check failed',
       };
     }
@@ -116,9 +116,23 @@
     if (watch?.current && !all.some((w) => w.publicKey === watch.current.publicKey)) all.push(watch.current);
     return all.filter((w) => w.drain).map((w) => ({
       id: `${w.publicKey}:${w.drain.windowEnd}:${w.drain.outflowTotalPi}`,
-      text: `${formatPi(w.drain.outflowTotalPi)} Pi (${w.drain.ratioPct.toFixed(2)}% of the balance) left ${shortKey(w.publicKey)} within 60 minutes, up to ${formatUtc(w.drain.windowEnd)}.`,
+      text: `${formatPi(w.drain.outflowTotalPi)} Pi (${w.drain.ratioPct.toFixed(2)}% of the balance) was sent out of ${shortKey(w.publicKey)} within 60 minutes, up to ${formatUtc(w.drain.windowEnd)}.`,
     }));
   }
 
-  global.LockGuardStatus = { describeWatch, listDrains, formatAge };
+  /**
+   * The word next to the readiness score. "Ready" is allowed in one case only: the wallet on the
+   * screen is being watched, its last check worked, and no watched wallet has a drain.
+   */
+  function describeReadiness(watch, view, isSample = false) {
+    if (isSample) return { tone: 'neutral', text: 'Sample alert' };
+    if (listDrains(watch).length > 0) return { tone: 'alert', text: 'Drain alert' };
+    if (view.tone === 'bad') return { tone: 'bad', text: 'Check failed' };
+    if (view.isWatching) return { tone: 'safe', text: 'Ready' };
+    if (watch?.isPreviewMode) return { tone: 'neutral', text: 'Preview' };
+    if (!watch || watch.current?.check === 'PENDING') return { tone: 'neutral', text: 'Checking' };
+    return { tone: 'neutral', text: 'Not watching' };
+  }
+
+  global.LockGuardStatus = { describeWatch, describeReadiness, listDrains, formatAge };
 })(globalThis);

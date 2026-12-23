@@ -1033,6 +1033,30 @@ body {
   color: var(--emerald);
 }
 
+.ring-progress.is-alert {
+  stroke: var(--crimson);
+}
+
+.ring-progress.is-bad {
+  stroke: var(--amber);
+}
+
+.ring-progress.is-neutral {
+  stroke: var(--ink-muted);
+}
+
+.ring-label.is-alert {
+  color: var(--crimson);
+}
+
+.ring-label.is-bad {
+  color: var(--amber);
+}
+
+.ring-label.is-neutral {
+  color: var(--ink-muted);
+}
+
 .readiness-list {
   display: flex;
   flex-direction: column;

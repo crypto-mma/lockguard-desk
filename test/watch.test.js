@@ -9,7 +9,7 @@ import { encodeStrKey } from '../src/core/guard.js';
 import { createAppServer } from '../src/server.js';
 import '../public/guard-status.js';
 
-const { describeWatch, listDrains } = globalThis.LockGuardStatus;
+const { describeWatch, describeReadiness, listDrains } = globalThis.LockGuardStatus;
 const keyOf = (byte) => encodeStrKey(6 << 3, new Uint8Array(32).fill(byte));
 const WALLET = keyOf(1);
 const THIEF = keyOf(2);
@@ -182,4 +182,34 @@ test('status texts follow the real state and never look normal when a check fail
   const drained = { ...wallet, drain: { outflowTotalPi: 950, ratioPct: 95, windowEnd: '2026-12-23T09:00:00Z' } };
   assert.equal(describeWatch(watchOf(drained)).tone, 'alert');
   assert.equal(listDrains(watchOf(null, { wallets: [drained] })).length, 1);
+});
+
+test('the readiness badge says Ready only while the wallet is watched, checked and not drained', () => {
+  const wallet = { publicKey: WALLET, monitored: true, check: 'OK', lastOkAgeMs: 1000, staleAfterMs: 75_000, drain: null };
+  const drained = { ...wallet, publicKey: THIEF, drain: { outflowTotalPi: 950, ratioPct: 95, windowEnd: '2026-12-23T09:00:00Z' } };
+  const badgeOf = (current, extra = {}, options = {}, isSample = false) => {
+    const watch = { isPreviewMode: false, pollIntervalSec: 30, current, wallets: [wallet], invalidSettingsKeys: 0, webhook: {}, ...extra };
+    return describeReadiness(watch, describeWatch(watch, options), isSample).text;
+  };
+
+  assert.equal(badgeOf(wallet), 'Ready');
+  assert.equal(badgeOf(drained), 'Drain alert');
+  assert.equal(badgeOf(wallet, { wallets: [wallet, drained] }), 'Drain alert', 'a drain on another watched wallet counts too');
+  assert.equal(badgeOf({ ...drained, check: 'FAILED' }), 'Drain alert');
+  assert.equal(badgeOf({ ...wallet, check: 'FAILED' }), 'Check failed');
+  assert.equal(badgeOf(wallet, {}, { elapsedMs: 80_000 }), 'Check failed');
+  assert.equal(badgeOf(wallet, {}, { connectionLost: true }), 'Check failed');
+  assert.equal(badgeOf({ ...wallet, check: 'PENDING', lastOkAgeMs: null }), 'Checking');
+  assert.equal(badgeOf({ ...wallet, monitored: false }), 'Not watching');
+  assert.equal(badgeOf({ ...wallet, monitored: false }, { isPreviewMode: true, wallets: [] }), 'Preview');
+  assert.equal(badgeOf(wallet, {}, {}, true), 'Sample alert');
+  assert.equal(describeReadiness(null, describeWatch(null)).text, 'Checking');
+});
+
+test('a drain is described as Pi sent out, never as Pi left', () => {
+  const drained = { publicKey: WALLET, monitored: true, check: 'OK', lastOkAgeMs: 0, staleAfterMs: 75_000, drain: { outflowTotalPi: 950, ratioPct: 95, windowEnd: '2026-12-23T09:00:00Z' } };
+  const watch = { isPreviewMode: false, pollIntervalSec: 30, current: drained, wallets: [drained], webhook: {} };
+  assert.equal(describeWatch(watch).pill, 'ALERT \u00b7 95.00% SENT OUT IN 60 MIN');
+  assert.match(describeWatch({ ...watch, isPreviewMode: true }).pill, /95\.00% SENT OUT$/);
+  assert.match(listDrains(watch)[0].text, /^950\.00 Pi \(95\.00% of the balance\) was sent out of /);
 });

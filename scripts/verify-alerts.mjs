@@ -235,6 +235,7 @@ async function startChrome() {
         topbar: document.getElementById('topbar-status-text').textContent,
         notice: document.getElementById('alert-channel-notice').textContent,
         strip: document.getElementById('global-alert-strip').classList.contains('visible') ? document.getElementById('global-alert-message').textContent : '',
+        badge: document.getElementById('readiness-badge').textContent,
         watching: document.querySelector('#readiness-row-sweeper .readiness-sub')?.textContent,
         notReloaded: window.notReloaded === true,
       })`),
@@ -284,7 +285,9 @@ async function drainAndMeasure(page, key, name, { parts = 1 } = {}) {
   const alertMs = Date.now() - drainedAt;
   expect(alertMs <= ALERT_LIMIT_MS, `alert took ${alertMs}ms, limit ${ALERT_LIMIT_MS}ms`);
   expect(screen.notReloaded, 'the page was reloaded');
-  expect(/950\.00 Pi \(95\.00%/.test(screen.strip), `alert strip said: ${screen.strip}`);
+  expect(screen.pill.endsWith('95.00% SENT OUT IN 60 MIN'), `status said: ${screen.pill}`);
+  expect(screen.badge === 'Drain alert', `readiness badge said: ${screen.badge}`);
+  expect(/950\.00 Pi \(95\.00% of the balance\) was sent out of/.test(screen.strip), `alert strip said: ${screen.strip}`);
   await sleep(1500);
   const alerts = hooksFor(name).filter((h) => h.payload.lockguard.eventType === 'SWEEPER_ALERT');
   return { alertMs, webhook: alerts.length ? `arrived (${((alerts[0].atMs - drainedAt) / 1000).toFixed(1)}s, ${alerts.length} message)` : 'none sent', webhookCount: alerts.length };
@@ -325,6 +328,7 @@ const cases = {
     const { page } = await setUp('both', { settings: { WATCH_PUBLIC_KEYS: key, WEBHOOK_URL: webhookFor('both') } });
     const normal = await waitForPill(page, /^WATCHING/, 8000);
     expect(/Outside alerts are on/.test(normal.notice), `notice said: ${normal.notice}`);
+    expect(normal.badge === 'Ready', `readiness badge said: ${normal.badge}`);
     await page.capture('normal');
     const result = await drainAndMeasure(page, key, 'both');
     expect(result.webhookCount === 1, `expected 1 webhook, got ${result.webhookCount}`);
@@ -338,6 +342,7 @@ const cases = {
     await waitFor('wallet shown', () => page.evaluate(`document.getElementById('topbar-wallet-key').textContent.startsWith('${key.slice(0, 6)}')`), 8000);
     const screen = await waitForPill(page, /^PREVIEW . NO ALERTS$/, 5000);
     expect(/does not send alerts.*SoloHost/.test(screen.notice), `notice said: ${screen.notice}`);
+    expect(screen.badge === 'Preview', `readiness badge said: ${screen.badge}`);
     await page.capture('preview-notice');
     const requestsBefore = wallets.get(key).requests;
     drain(key);
@@ -383,6 +388,7 @@ const cases = {
     wallets.get(key).isDown = true;
     const screen = await waitForPill(page, /^LAST CHECK FAILED$/, ALERT_LIMIT_MS + 5000);
     expect(screen.watching === 'Not on for this wallet', `readiness card said: ${screen.watching}`);
+    expect(screen.badge === 'Check failed', `readiness badge said: ${screen.badge}`);
     await page.capture('check-failed');
     return { alertMs: null, webhook: 'none sent', note: 'screen said LAST CHECK FAILED, not normal' };
   },
