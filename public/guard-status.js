@@ -31,6 +31,11 @@
     return `${drain.ratioPct.toFixed(2)}% sent out ${isOld ? `on ${formatDay(drain.windowEnd)}` : 'in 60 min'}`;
   }
 
+  function describeWarnWindow(hours) {
+    if (hours === 24) return 'Within 1 day';
+    return `Within ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  }
+
   function formatAge(ms) {
     const sec = Math.max(0, Math.round(ms / 1000));
     if (sec < 90) return `${sec}s ago`;
@@ -146,5 +151,5 @@
     return { tone: 'neutral', text: 'Not watching' };
   }
 
-  global.LockGuardStatus = { describeWatch, describeReadiness, describeDrain, listDrains, formatAge };
+  global.LockGuardStatus = { describeWatch, describeReadiness, describeDrain, describeWarnWindow, listDrains, formatAge };
 })(globalThis);

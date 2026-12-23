@@ -24,6 +24,8 @@ test('evaluateLockupRules emits LOCKUP_WARNING with H-1 / T-Nh / D-7 tiers', () 
   assert.equal(events[1].severity, 'WARN');
   assert.equal(events[2].severity, 'INFO');
   assert.equal(events[2].metadata.tier, 'D-7');
+  // A resent message can arrive late, so it has to name the unlock time and not only the time left
+  assert.equal(events[0].summary, 'Claimable balance 100.00 Pi unlocks at 2026-12-10 16:45 UTC (in 0h 45m when checked, H-1)');
 });
 
 test('evaluateSweeperRule triggers on >=85% outflow to non-allowlisted address and ignores allowlisted', () => {

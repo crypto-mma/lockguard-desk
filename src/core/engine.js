@@ -25,6 +25,8 @@ const MAX_SCREEN_WALLETS = 10;
 const MIN_SEC_PER_WALLET = 4;
 // Drain and unlock alerts that fail are tried once per poll, this many times in total.
 const MAX_WEBHOOK_ATTEMPTS = 10;
+// A webhook that did not answer in time may still have the message, so it gets one more try only.
+const MAX_WEBHOOK_TIMEOUTS = 2;
 const IDLE_SWEEPER = { status: 'PROTECTED', anomalyCount: 0, maxOutflowRatioPct: 0, events: [] };
 
 function httpError(message, status, code) {
@@ -67,7 +69,8 @@ export class LockGuardEngine {
     this.revision = 0;
     this._revisionWaiters = new Set();
     this._notifyQueue = Promise.resolve();
-    this._undelivered = []; // { receipt, attempt } waiting for the next poll
+    this._undelivered = []; // { receipt, attempt, timeouts } waiting for the next poll
+    this._stoppedAtSeq = new Map(); // publicKey -> last receipt sealed before Stop, sent no more
 
     this.state = {
       activeMode: 'LIVE_MAINNET', // LIVE_MAINNET | SIMULATED_REPLAY
@@ -137,7 +140,7 @@ export class LockGuardEngine {
 
   async _runBackgroundTick() {
     this.state.lastPollAt = new Date().toISOString();
-    for (const { receipt, attempt } of this._undelivered.splice(0)) this._queueNotify(receipt, attempt);
+    for (const { receipt, ...tries } of this._undelivered.splice(0)) this._queueNotify(receipt, tries);
     for (const publicKey of this.monitoredKeys()) {
       try {
         await this._checkWallet(publicKey, { bypassBackoff: false, background: true });
@@ -174,17 +177,24 @@ export class LockGuardEngine {
     });
   }
 
-  async _notify(receipt, attempt) {
+  _isStopped(receipt) {
+    return receipt.seq <= (this._stoppedAtSeq.get(receipt.publicKey) ?? 0);
+  }
+
+  async _notify(receipt, { attempt = 1, timeouts = 0 }) {
     if (!this.config.webhookUrl || receipt.sourceMode !== 'LIVE_MAINNET') return;
     if (!['ALERT', 'WARN'].includes(receipt.severity)) return;
+    if (this._isStopped(receipt)) return;
     // A late "node down" would be wrong once the node is back, so it keeps its one quick retry only
     const isRetriedLater = receipt.eventType !== 'NODE_DOWN';
     const result = await dispatchWebhook(this.config.webhookUrl, receipt, {
       fetchImpl: this.webhookFetch,
       maxRetries: isRetriedLater ? 0 : 1,
     });
-    if (!result.sent && isRetriedLater && attempt < MAX_WEBHOOK_ATTEMPTS) {
-      this._undelivered.push({ receipt, attempt: attempt + 1 });
+    const timeoutsSoFar = timeouts + (result.isTimeout ? 1 : 0);
+    if (!result.sent && isRetriedLater && !this._isStopped(receipt)
+      && attempt < MAX_WEBHOOK_ATTEMPTS && timeoutsSoFar < MAX_WEBHOOK_TIMEOUTS) {
+      this._undelivered.push({ receipt, attempt: attempt + 1, timeouts: timeoutsSoFar });
     }
     this.webhookStatus = {
       lastAttemptAt: new Date().toISOString(),
@@ -194,8 +204,8 @@ export class LockGuardEngine {
     this._bumpRevision();
   }
 
-  _queueNotify(receipt, attempt = 1) {
-    this._notifyQueue = this._notifyQueue.then(() => this._notify(receipt, attempt)).catch(() => {});
+  _queueNotify(receipt, tries = {}) {
+    this._notifyQueue = this._notifyQueue.then(() => this._notify(receipt, tries)).catch(() => {});
   }
 
   _sealAndNotify(ledger, event) {
@@ -353,6 +363,8 @@ export class LockGuardEngine {
     }
     this.screenKeys.delete(publicKey);
     this.walletRecords.delete(publicKey);
+    this._stoppedAtSeq.set(publicKey, this.liveLedger.list({ limit: 1, order: 'desc' })[0]?.seq ?? 0);
+    this._undelivered = this._undelivered.filter(({ receipt }) => !this._isStopped(receipt));
     if (this.state.currentPublicKey === publicKey) {
       this.state.currentPublicKey = this.monitoredKeys().at(-1) ?? null;
     }

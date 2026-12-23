@@ -13,7 +13,7 @@ import { encodeStrKey } from '../src/core/guard.js';
 import { createAppServer } from '../src/server.js';
 import '../public/guard-status.js';
 
-const { describeWatch, describeReadiness, listDrains } = globalThis.LockGuardStatus;
+const { describeWatch, describeReadiness, describeWarnWindow, listDrains } = globalThis.LockGuardStatus;
 const keyOf = (byte) => encodeStrKey(6 << 3, new Uint8Array(32).fill(byte));
 const WALLET = keyOf(1);
 const THIEF = keyOf(2);
@@ -224,12 +224,17 @@ test('a drain is described as Pi sent out, and gets its date once it is over a d
   assert.match(viewOf(hoursAgo(1)).strip, /^950\.00 Pi \(95\.00% of the balance\) was sent out of /);
 });
 
-/** Webhook stand-in that answers with the given statuses in turn, then keeps repeating the last one. */
+/**
+ * Webhook stand-in that answers with the given statuses in turn, then keeps repeating the last one.
+ * 'TIMEOUT' gives no answer in time, 'REFUSED' cannot be reached.
+ */
 function createFakeWebhook(statuses) {
   const calls = [];
   const webhookFetch = async (_url, { body }) => {
     const status = statuses[Math.min(calls.length, statuses.length - 1)];
     calls.push({ status, payload: JSON.parse(body) });
+    if (status === 'TIMEOUT') throw new DOMException('This operation was aborted', 'AbortError');
+    if (status === 'REFUSED') throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
     return { ok: status === 200, status };
   };
   return { calls, webhookFetch };
@@ -275,6 +280,67 @@ test('a drain alert is given up after 10 failed attempts and the screen keeps sa
     assert.equal(calls.length, 10);
     assert.match(describeWatch(engine.getWatchStatus()).notice, /could not be delivered.*Check WEBHOOK_URL/);
   }, { webhookFetch });
+});
+
+for (const { answers, sent } of [
+  { answers: ['TIMEOUT'], sent: 2 },
+  { answers: ['TIMEOUT', 500, 'TIMEOUT'], sent: 3 },
+  { answers: ['TIMEOUT', 500, 200], sent: 3 },
+  { answers: ['REFUSED'], sent: 10 },
+]) {
+  test(`a webhook that answers ${answers.join(', ')} gets ${sent} tries`, async (t) => {
+    const { fetchImpl, drain } = createFakeHorizon();
+    const { calls, webhookFetch } = createFakeWebhook(answers);
+    drain();
+    await withServer({ ...WEBHOOK_ENV, DATA_DIR: tempDataDir(t) }, fetchImpl, async ({ engine }) => {
+      for (let i = 0; i < 12; i += 1) await pollOnce(engine);
+      assert.equal(calls.length, sent);
+      assert.equal(engine.getWatchStatus().webhook.waitingForRetry, 0);
+    }, { webhookFetch });
+  });
+}
+
+test('Stop drops the alerts of that wallet that still wait for a retry', async (t) => {
+  const { fetchImpl, drain } = createFakeHorizon();
+  const { calls, webhookFetch } = createFakeWebhook([500]);
+  drain();
+  const env = { DATA_DIR: tempDataDir(t), WEBHOOK_URL: 'http://webhook.test/' };
+  await withServer(env, fetchImpl, async ({ call, engine }) => {
+    await call('/api/watch', { publicKey: WALLET });
+    await engine._notifyQueue;
+    assert.equal(engine.getWatchStatus().webhook.waitingForRetry, 1);
+    const { body } = await call('/api/unwatch', { publicKey: WALLET });
+    assert.equal(body.watch.webhook.waitingForRetry, 0);
+    for (let i = 0; i < 3; i += 1) await pollOnce(engine);
+    assert.equal(calls.length, 1);
+  }, { webhookFetch });
+});
+
+test('Stop while an alert is being sent also cancels its retry and the ones queued behind it', async (t) => {
+  const { fetchImpl, drain } = createFakeHorizon();
+  const { calls, webhookFetch } = createFakeWebhook([500]);
+  let answerFirst;
+  const firstAnswer = new Promise((resolve) => { answerFirst = resolve; });
+  const slowWebhookFetch = async (...args) => {
+    const response = await webhookFetch(...args);
+    if (calls.length === 1) await firstAnswer;
+    return response;
+  };
+  drain();
+  const env = { DATA_DIR: tempDataDir(t), WEBHOOK_URL: 'http://webhook.test/' };
+  await withServer(env, fetchImpl, async ({ call, engine }) => {
+    await call('/api/watch', { publicKey: WALLET });
+    engine._queueNotify(engine.liveLedger.list({ limit: 1 })[0]);
+    await call('/api/unwatch', { publicKey: WALLET });
+    answerFirst();
+    await engine._notifyQueue;
+    await pollOnce(engine);
+    assert.equal(calls.length, 1);
+  }, { webhookFetch: slowWebhookFetch });
+});
+
+test('the unlock warning window is named in plain words', () => {
+  assert.deepEqual([1, 2, 24, 48].map(describeWarnWindow), ['Within 1 hour', 'Within 2 hours', 'Within 1 day', 'Within 48 hours']);
 });
 
 test('a waiting retry stays visible even when a later message was delivered', () => {

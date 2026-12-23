@@ -424,7 +424,7 @@
     const warnHours = Number(appState?.runtime?.lockupWarnHours) || 24;
     const { isWatching } = currentGuardView();
     const hasWebhook = Boolean(watchStatus?.webhook?.configured);
-    const withinWarn = warnHours === 24 ? 'Within 1 day' : `Within ${warnHours} hours`;
+    const withinWarn = guardStatus.describeWarnWindow(warnHours);
     const labels = isWatching
       ? {
           d7: 'Within 7 days',

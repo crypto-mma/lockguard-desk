@@ -66,7 +66,7 @@ export function evaluateLockupRules(snapshot, options = {}) {
         eventType: 'LOCKUP_WARNING',
         severity,
         publicKey: snapshot.publicKey,
-        summary: `Claimable balance ${cb.amount.toFixed(2)} ${cb.asset} unlocks in ${hoursStr} (${tier})`,
+        summary: `Claimable balance ${cb.amount.toFixed(2)} ${cb.asset} unlocks at ${formatUtcMinute(cb.unlockAtIso)} (in ${hoursStr} when checked, ${tier})`,
         timestamp: snapshot.fetchedAt,
         explorerUrl: snapshot.explorerAccountUrl,
         metadata: {

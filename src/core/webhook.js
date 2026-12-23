@@ -236,5 +236,5 @@ export async function dispatchWebhook(webhookUrl, receipt, options = {}) {
   }
 
   // Never include webhookUrl in returned error messages
-  return { sent: false, error: `Webhook delivery failed (${lastErr})` };
+  return { sent: false, isTimeout: lastErr === 'TIMEOUT', error: `Webhook delivery failed (${lastErr})` };
 }
