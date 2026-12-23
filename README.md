@@ -6,9 +6,9 @@
 
 No install, no login, no passphrase. The preview opens immediately with a live, verified **Sample Mainnet Watch** already active (instant first paint from a timestamped Pi Mainnet snapshot, refreshed seamlessly against live `api.mainnet.minepi.com` Horizon in the background). Each visitor gets a stateless, isolated in-memory session (`0 bytes` written to disk). **The preview does not send alerts and does not keep watching the wallet you enter.** Alerts work in the SoloHost install. The free Render instance is kept warm automatically by [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml) (5-minute `/healthz` heartbeat via `*/5 * * * *`).
 
-### Official Demo Video: [https://youtu.be/9qWYzfMFl2o](https://youtu.be/9qWYzfMFl2o)
+### Official Demo Video: [https://youtu.be/4MUDbyzImv4](https://youtu.be/4MUDbyzImv4)
 
-2:24 1080p demo with English narration, calm BGM, and captions.
+2:41 1080p demo of v1.4.0 with English AI-generated narration and captions. The wallet drain test starts at 0:10 and the alert appears at 0:31.
 
 ![LockGuard Desk Logo](assets/logo-1024.png)
 
