@@ -212,8 +212,16 @@ body {
   flex-shrink: 0;
 }
 
-.status-dot.is-replay {
+.status-dot.is-alert {
   background: var(--crimson);
+}
+
+.status-dot.is-bad {
+  background: var(--amber);
+}
+
+.status-dot.is-neutral {
+  background: var(--ink-muted);
 }
 
 .status-dot-pulse {
@@ -305,16 +313,16 @@ body {
   width: 6px;
   height: 6px;
   border-radius: var(--radius-full);
-  background: var(--emerald);
+  background: var(--ink-muted);
   flex-shrink: 0;
 }
 
-.btn-indigo-cta {
+.btn-checklist-cta {
   appearance: none;
-  border: none;
+  border: 1px solid var(--border-solid);
   border-radius: var(--radius-md);
-  background: var(--primary-container);
-  color: #ffffff;
+  background: var(--surface-lowest);
+  color: var(--primary);
   padding: 8px 14px;
   min-height: 36px;
   font-family: var(--font-sans);
@@ -329,15 +337,15 @@ body {
   transition: background-color 150ms ease, transform 80ms ease;
 }
 
-.btn-indigo-cta:hover {
-  background: var(--primary);
+.btn-checklist-cta:hover {
+  background: var(--surface-low);
 }
 
-.btn-indigo-cta:active {
+.btn-checklist-cta:active {
   transform: scale(0.985);
 }
 
-.btn-indigo-cta:focus-visible {
+.btn-checklist-cta:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -390,6 +398,10 @@ body {
   align-items: baseline;
   gap: 6px;
   min-width: 0;
+}
+
+.alert-strip-actions [hidden] {
+  display: none;
 }
 
 .alert-strip-actions {
@@ -508,6 +520,18 @@ body {
   color: var(--crimson-container);
 }
 
+.obsidian-guard-pill.is-neutral {
+  background: rgba(119, 117, 135, 0.18);
+  border: 1px solid rgba(199, 196, 216, 0.35);
+  color: var(--obsidian-muted);
+}
+
+.obsidian-guard-pill.is-bad {
+  background: rgba(138, 75, 0, 0.32);
+  border: 1px solid rgba(240, 194, 140, 0.5);
+  color: var(--amber-soft);
+}
+
 .guard-dot {
   width: 7px;
   height: 7px;
@@ -519,6 +543,19 @@ body {
 .obsidian-guard-pill.is-alert .guard-dot {
   background: #ff6b6b;
   animation: ping-alert 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.obsidian-guard-pill.is-neutral .guard-dot {
+  background: var(--obsidian-muted);
+}
+
+.obsidian-guard-pill.is-bad .guard-dot,
+.eyebrow-left.is-warning .eyebrow-dot {
+  background: var(--amber-border);
+}
+
+.eyebrow-left.is-warning {
+  color: var(--amber-border);
 }
 
 @keyframes ping-alert {
@@ -774,14 +811,89 @@ body {
   font-size: 13px;
 }
 
-/* Collapsible Dark Quick-Watch Drawer */
-.quick-watch-drawer {
-  padding-top: 14px;
-  border-top: 1px solid var(--obsidian-divider);
+.telemetry-bar-footer {
+  background: var(--obsidian);
+  padding: 14px 18px;
 }
 
-.quick-watch-drawer[hidden] {
+/* Wallet to watch: always visible, main action of the first screen */
+.quick-watch-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.quick-watch-label span {
+  font-weight: 400;
+  color: var(--obsidian-muted);
+}
+
+.watched-wallets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.watched-wallets[hidden] {
   display: none;
+}
+
+.watched-label {
+  color: var(--obsidian-muted);
+}
+
+.watched-chip {
+  display: inline-flex;
+  border: 1px solid rgba(199, 196, 216, 0.35);
+  border-radius: var(--radius-md);
+}
+
+.watched-chip.is-current {
+  border-color: var(--obsidian-active-border);
+  background: var(--obsidian-active-bg);
+}
+
+.watched-chip button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.watched-chip .chip-stop {
+  border-left: 1px solid rgba(199, 196, 216, 0.25);
+  color: var(--obsidian-muted);
+  font-family: var(--font-sans);
+}
+
+.watched-chip button:hover {
+  color: var(--primary-fixed);
+}
+
+.channel-notice {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--obsidian-muted);
+}
+
+.channel-notice.is-on {
+  color: var(--emerald-container);
+}
+
+.channel-notice.is-bad {
+  color: var(--amber-border);
 }
 
 .quick-watch-row {
@@ -799,8 +911,8 @@ body {
   border: 1px solid rgba(199, 196, 216, 0.35);
   background: rgba(46, 49, 50, 0.65);
   color: #ffffff;
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 .dark-input::placeholder {
@@ -956,6 +1068,10 @@ body {
 
 .readiness-icon.is-done {
   color: var(--emerald);
+}
+
+.readiness-icon.is-off {
+  color: var(--ink-muted);
 }
 
 .readiness-icon.is-warn {
@@ -1560,18 +1676,8 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  cursor: pointer;
   flex: 1;
   min-width: 0;
-}
-
-.check-item-input {
-  margin-top: 3px;
-  width: 16px;
-  height: 16px;
-  accent-color: var(--emerald);
-  cursor: pointer;
-  flex-shrink: 0;
 }
 
 .check-item-title {
@@ -1834,8 +1940,7 @@ body {
   color: var(--ink);
 }
 
-.lg-ap-ts,
-.lg-ap-telegram-ts {
+.lg-ap-ts {
   font-size: 11px;
   color: var(--ink-muted);
 }
@@ -1846,18 +1951,6 @@ body {
   line-height: 18px;
   color: var(--ink);
   word-break: break-word;
-}
-
-.lg-ap-telegram {
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: #eef6ff;
-  border: 1px solid rgba(53, 37, 205, 0.2);
-}
-
-.lg-ap-telegram-ts {
-  margin-top: 6px;
-  text-align: right;
 }
 
 .lg-ap-json {
@@ -2329,6 +2422,11 @@ body {
 }
 
 @media (max-width: 767px) {
+  .alert-strip {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .container {
     padding-left: 16px;
     padding-right: 16px;
@@ -2368,7 +2466,7 @@ body {
     display: inline;
   }
 
-  .btn-indigo-cta {
+  .btn-checklist-cta {
     padding: 7px 11px;
     font-size: 12.5px;
     min-height: 34px;

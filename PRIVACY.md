@@ -13,7 +13,7 @@ LockGuard Desk queries publicly accessible Pi Mainnet Horizon API endpoints (`ht
 
 ## 3. Data Storage by Runtime Mode
 - **Read-Only Stateless Preview (`PREVIEW_MODE=read-only-stateless`):** Operates strictly in memory. Zero bytes are written to server disk. Per-IP rate limiting and SSRF protections block private, loopback, and link-local hosts.
-- **SoloHost Local Mode (`PREVIEW_MODE=solohost`):** Tamper-evident SHA-256 receipts are stored solely inside your local Docker named volume (`lockguard_data:/data/lockguard.db`). A built-in rotation cap (`MAX_RECEIPTS`, default `100000`) bounds disk usage while preserving hash-chain continuity.
+- **SoloHost Local Mode (`PREVIEW_MODE=solohost`):** Tamper-evident SHA-256 receipts and the public `G...` addresses you choose to watch are stored solely inside your local Docker named volume (`lockguard_data:/data/lockguard.db`). A built-in rotation cap (`MAX_RECEIPTS`, default `100000`) bounds disk usage while preserving hash-chain continuity.
 
 ## 4. Optional Webhooks
 If you explicitly configure `WEBHOOK_URL` in SoloHost local mode, alert payloads for `WARN` and `ALERT` receipts are sent directly from your local container to your chosen endpoint (Discord, Slack, or generic JSON). `WEBHOOK_URL` is stored as a `password` option with `preserve_if_blank: true` and is never printed in logs or UI responses.

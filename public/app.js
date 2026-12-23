@@ -1,19 +1,23 @@
 // LockGuard Desk - Stitch v2 Obsidian Unlock SPA Controller
 // Instant 0ms first paint from verified Pi Mainnet snapshot, live background
 // refresh against api.mainnet.minepi.com Horizon, local 0-byte secret guard,
-// interactive 4/5 -> 5/5 Readiness ring synced with D-7 Checklist, filterable
+// watch status that updates without a reload, readiness ring from real checks, filterable
 // Tracked Claimable Balances table, inline SVG 60m sweeper chart, and
 // zero-network WebCrypto SHA-256 receipt verification.
 
 (function () {
   const guard = window.LockGuardClientGuard;
   const sampleHelper = window.LockGuardSampleSnapshot;
+  const guardStatus = window.LockGuardStatus;
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DEMO_TEST_MNEMONIC = 'abandon ability able about above absent absorb abstract absurd abuse access accident account accuse achieve acid acoustic acquire across act action actor actress actual';
+  const PAGE_TITLE = document.title;
   const RING_CIRCUMFERENCE = 2 * Math.PI * 15.5; // 97.3894
 
   const SVG_CHECK_FILLED = '<svg class="readiness-icon is-done" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.2L6.6 12l1.4-1.4 2.8 2.8 5.8-5.8L18 9l-7.2 7.2z"></path></svg>';
   const SVG_WARN_TRIANGLE = '<svg class="readiness-icon is-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+
+  const SVG_NOT_DONE = '<svg class="readiness-icon is-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>';
 
   const els = {
     brandHomeLink: document.getElementById('brand-home-link'),
@@ -51,8 +55,9 @@
     heroSparklinePoly: document.getElementById('hero-sparkline-poly'),
     dryRunBtn: document.getElementById('dry-run-btn'),
     inspectReceiptBtn: document.getElementById('inspect-receipt-btn'),
-    toggleQuickWatchBtn: document.getElementById('toggle-quick-watch-btn'),
-    quickWatchDrawer: document.getElementById('quick-watch-drawer'),
+    quickWatchForm: document.getElementById('quick-watch-form'),
+    watchedWallets: document.getElementById('watched-wallets'),
+    channelNotice: document.getElementById('alert-channel-notice'),
     quickKeyInput: document.getElementById('quick-key-input'),
     quickWatchSubmit: document.getElementById('quick-watch-submit'),
     quickSampleBtn: document.getElementById('quick-sample-btn'),
@@ -154,15 +159,13 @@
   let liveRefreshStatus = 'syncing'; // syncing | live | fallback
   let toastTimer = null;
 
-  // Interactive D-7 Readiness checklist overrides (synced between Rescue Desk ring & D-7 Checklist).
-  // Starts at honest 4/5 Ready until user runs/verifies Fault Replay Dry-Run or toggles items.
-  const checklistOverrides = {
-    horizon: null,
-    guard: true,
-    schedule: null,
-    sweeper: true,
-    dryrun: false,
-  };
+  // Last watch status from the server and when it arrived (null until the first answer)
+  let watchStatus = null;
+  let watchStatusAtMs = 0;
+  let connectionLost = false;
+  let shownDrainIds = '';
+  let dismissedDrainIds = '';
+  let isDrainOnStrip = false;
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -317,10 +320,7 @@
   if (els.topbarWalletPill) {
     els.topbarWalletPill.addEventListener('click', () => {
       setActiveNav('rescue', { scroll: false });
-      if (els.quickWatchDrawer) {
-        els.quickWatchDrawer.hidden = false;
-        if (els.quickKeyInput) els.quickKeyInput.focus();
-      }
+      els.quickKeyInput.focus();
     });
   }
 
@@ -329,8 +329,8 @@
       setActiveNav('checklist');
       const amt = appState?.snapshot?.nextUnlock?.amount;
       const msg = amt
-        ? `D-7 Rescue Plan opened for next unlock (${formatNumber(amt)} Pi).`
-        : 'D-7 Unlock Rescue Checklist opened.';
+        ? `Checklist opened for your next unlock (${formatNumber(amt)} Pi).`
+        : 'Unlock checklist opened.';
       showToast(msg);
     });
   }
@@ -348,18 +348,9 @@
     els.footerLabBtn.addEventListener('click', () => setActiveNav('lab'));
   }
 
-  if (els.toggleQuickWatchBtn && els.quickWatchDrawer) {
-    els.toggleQuickWatchBtn.addEventListener('click', () => {
-      const nextHidden = !els.quickWatchDrawer.hidden;
-      els.quickWatchDrawer.hidden = nextHidden;
-      if (!nextHidden && els.quickKeyInput) {
-        els.quickKeyInput.focus();
-      }
-    });
-  }
-
   // Alerts & Local 0-Byte Secret Guard
   function showAlert(kind, tag, message, { showReturnLive = false } = {}) {
+    isDrainOnStrip = false;
     els.alertStrip.className = `alert-strip visible alert-${kind}`;
     els.alertTag.textContent = tag;
     els.alertMsg.textContent = message;
@@ -369,6 +360,7 @@
   }
 
   function hideAlert() {
+    isDrainOnStrip = false;
     els.alertStrip.className = 'alert-strip';
     if (els.alertReturnLiveBtn) {
       els.alertReturnLiveBtn.hidden = true;
@@ -418,32 +410,48 @@
     return true;
   }
 
-  // 4-Tile Rescue Timeline Rail & Live Countdown
+  // Rewrites an element only when its markup changed, so a background refresh keeps focus and state
+  function setHtmlIfChanged(el, html) {
+    if (el.lastHtml === html) return false;
+    el.lastHtml = html;
+    el.innerHTML = html;
+    return true;
+  }
+
+  // 4-Tile Unlock Timeline Rail & Live Countdown
   function updateTimelineTiles(remSec) {
+    const warnHours = Number(appState?.runtime?.lockupWarnHours) || 24;
+    const { isWatching } = currentGuardView();
+    const hasWebhook = Boolean(watchStatus?.webhook?.configured);
+    const labels = isWatching
+      ? {
+          d7: 'Added to receipts',
+          d3: '3 days left',
+          d1: hasWebhook ? 'Hourly warning to your webhook' : 'Warning on this screen',
+          t0: hasWebhook ? 'Last-hour alert to your webhook' : 'Last-hour alert on this screen',
+        }
+      : { d7: '7 days left', d3: '3 days left', d1: warnHours === 24 ? '1 day left' : `${warnHours} hours left`, t0: 'Unlocks' };
+
     let activeStage = 'd7';
     let doneStages = new Set();
 
-    if (remSec === null || remSec === undefined) {
+    if (remSec === null || remSec === undefined || remSec <= 3600) {
       activeStage = 't0';
       doneStages = new Set(['d7', 'd3', 'd1']);
-    } else if (remSec <= 3600) {
-      activeStage = 't0';
-      doneStages = new Set(['d7', 'd3', 'd1']);
-    } else if (remSec <= 86400) {
+    } else if (remSec <= warnHours * 3600) {
       activeStage = 'd1';
       doneStages = new Set(['d7', 'd3']);
     } else if (remSec <= 3 * 86400) {
       activeStage = 'd3';
       doneStages = new Set(['d7']);
-    } else {
-      activeStage = 'd7';
-      doneStages = new Set();
     }
 
     for (const tile of els.timelineTiles) {
       const stage = tile.dataset.stage;
       tile.classList.toggle('is-active', stage === activeStage);
       tile.classList.toggle('is-done', doneStages.has(stage));
+      tile.querySelector('.tile-label').textContent = labels[stage];
+      if (stage === 'd1') tile.querySelector('.tile-code').textContent = warnHours === 24 ? 'D-1' : `T-${warnHours}h`;
     }
   }
 
@@ -509,83 +517,75 @@
     }
   }
 
-  // Sweeper Defense Readiness Inspector & Interactive D-7 Checklist Sync
+  function currentGuardView() {
+    const pw = appState?.sweeper?.peakWindow;
+    return guardStatus.describeWatch(watchStatus, {
+      elapsedMs: Date.now() - watchStatusAtMs,
+      connectionLost,
+      peakRatioPct: appState?.sweeper?.maxOutflowRatioPct,
+      hasOutflow: Number(pw?.outflowTotalPi) > 0,
+    });
+  }
+
+  // Sweeper Defense Readiness card and D-7 Checklist: the same five live checks
   function buildReadinessItems(state) {
-    const tel = sampleHelper?.VERIFIED_TELEMETRY || {
-      soakChainVerifyMs: 0.46,
-      soakHorizonP50Ms: 472,
-      soakSuccessRatePct: 99.86,
-    };
-    const horizonOk = !(state?.horizon?.degraded || state?.horizon?.status === 'DEGRADED(Horizon)');
-    const liveRtt = Number.isFinite(state?.snapshot?.latencyMs)
-      ? Math.round(state.snapshot.latencyMs)
-      : (Number.isFinite(state?.horizon?.lastLatencyMs) ? Math.round(state.horizon.lastLatencyMs) : tel.soakHorizonP50Ms);
+    const view = currentGuardView();
     const cbs = state?.snapshot?.claimableBalances || [];
     const totalPi = Number(state?.snapshot?.claimableTotal || 0);
-    const scheduleSynced = cbs.length > 0;
-    const isSweeperAlert = state?.sweeper?.status === 'ALERT' || (state?.sweeper?.anomalyCount || 0) > 0;
     const threshold = state?.runtime?.sweeperThresholdPct || 85;
-    const isReplayRun = state?.mode === 'SIMULATED_REPLAY' || (state?.counts?.replayReceipts || 0) > 0;
+    const hasTestedAlert = (state?.counts?.replayReceipts || 0) > 0;
+    const isPreview = Boolean(watchStatus?.isPreviewMode);
+    const drain = watchStatus?.current?.drain;
 
-    const resolveDone = (key, autoVal) => (checklistOverrides[key] !== null ? checklistOverrides[key] : autoVal);
+    let watchSub = isPreview ? 'Off in this preview' : 'Not on for this wallet';
+    if (drain) watchSub = `Drain found: ${drain.ratioPct.toFixed(2)}% left in 60 minutes`;
+    else if (view.isWatching) watchSub = `Checked every ${watchStatus.pollIntervalSec}s, alert at ${threshold}% in 60 minutes`;
 
     return [
       {
         id: 'horizon',
-        title: 'Live Horizon Feed Connected',
-        sub: `api.mainnet.minepi.com \u00b7 ${liveRtt}ms RTT`,
-        subMono: true,
-        desc: 'Public Pi Mainnet Horizon (api.mainnet.minepi.com) verified read-only with 429 backoff.',
-        done: resolveDone('horizon', horizonOk),
-        statusDone: 'Verified',
-        statusPending: horizonOk ? 'Unchecked' : 'Degraded',
-        isAlert: !horizonOk,
+        title: 'Pi Mainnet connection',
+        sub: view.isHealthy ? 'Last check worked' : 'No good recent check',
+        desc: 'Balances and payments are read from the public Pi Mainnet API.',
+        done: view.isHealthy,
+        statusDone: 'Working',
+        statusPending: 'Not working',
       },
       {
         id: 'guard',
-        title: 'Zero-Secret Local Key Guard',
-        sub: 'CRC16 StrKey filter \u00b7 0 bytes sent',
-        subMono: true,
-        desc: 'Client-side CRC16-XMODEM StrKey filter wipes 12/24-word passphrases and S... keys at 0 bytes.',
-        done: resolveDone('guard', true),
-        statusDone: 'Active',
-        statusPending: 'Unchecked',
-        isAlert: false,
+        title: 'Secret keys are blocked',
+        sub: 'Only a public address is accepted',
+        desc: 'A pasted passphrase or S... key is wiped in the browser and never sent.',
+        done: true,
+        statusDone: 'On',
       },
       {
         id: 'schedule',
-        title: 'Unlock Schedule Synced',
-        sub: `${cbs.length} claimable balance${cbs.length === 1 ? '' : 's'} \u00b7 ${formatNumber(totalPi)} Pi`,
-        subMono: false,
-        desc: `${cbs.length} real claimable balance record${cbs.length === 1 ? '' : 's'} parsed from Mainnet predicates (0 unknown).`,
-        done: resolveDone('schedule', scheduleSynced),
-        statusDone: 'Synced',
-        statusPending: 'Pending',
-        isAlert: false,
+        title: 'Unlock dates loaded',
+        sub: `${cbs.length} locked or claimable balance${cbs.length === 1 ? '' : 's'}, ${formatNumber(totalPi)} Pi`,
+        desc: `${cbs.length} claimable balance record${cbs.length === 1 ? '' : 's'} read from Pi Mainnet.`,
+        done: view.isHealthy && Boolean(state?.snapshot),
+        statusDone: 'Loaded',
+        statusPending: 'Not loaded',
       },
       {
         id: 'sweeper',
-        title: `24h Soak & ${threshold}% Velocity Guard`,
-        sub: `${tel.soakHorizonP50Ms}ms p50 \u00b7 ${tel.soakChainVerifyMs.toFixed(2)}ms verify \u00b7 ${tel.soakSuccessRatePct}%`,
-        subMono: true,
-        desc: `Sliding 60-minute outflow monitor flags >=${threshold}% transfers to unapproved recipients.`,
-        done: resolveDone('sweeper', true),
-        statusDone: isSweeperAlert ? 'Alert' : 'Armed',
-        statusPending: 'Paused',
-        isAlert: isSweeperAlert,
+        title: 'Fast drain watch',
+        sub: watchSub,
+        desc: `Alerts when ${threshold}% or more leaves for unapproved addresses within 60 minutes.`,
+        done: view.isWatching,
+        statusDone: 'Watching',
+        statusPending: drain ? 'Alert' : 'Not watching',
+        isAlert: Boolean(drain),
       },
       {
         id: 'dryrun',
-        title: 'Fault Replay Dry-Run Verification',
-        sub: resolveDone('dryrun', isReplayRun)
-          ? '90.93% drain replay \u00b7 SHA-256 verified'
-          : 'Required before T-0 unlock window',
-        subMono: false,
-        desc: 'Run an isolated 90.93% sweeper drain replay and verify its SHA-256 receipt before T-0.',
-        done: resolveDone('dryrun', isReplayRun),
-        statusDone: 'Verified',
-        statusPending: 'Verify Now',
-        isAlert: false,
+        title: 'Sample alert tried',
+        sub: hasTestedAlert ? 'You have seen what an alert looks like' : 'See what an alert looks like',
+        desc: 'Runs a made-up 90.93% drain so you know what to expect. Your wallet is not touched.',
+        done: hasTestedAlert,
+        statusDone: 'Tried',
+        statusPending: 'Not tried',
         hasInlineAction: true,
       },
     ];
@@ -595,88 +595,55 @@
     const items = buildReadinessItems(state);
     const total = items.length;
     const doneCount = items.filter((item) => item.done).length;
-    const ratio = total > 0 ? doneCount / total : 0;
-    const offset = RING_CIRCUMFERENCE * (1 - ratio);
+    const offset = RING_CIRCUMFERENCE * (1 - doneCount / total);
 
-    if (els.readinessRing) {
-      els.readinessRing.setAttribute('stroke-dasharray', RING_CIRCUMFERENCE.toFixed(2));
-      els.readinessRing.setAttribute('stroke-dashoffset', offset.toFixed(2));
-    }
-    if (els.readinessScoreText) {
-      els.readinessScoreText.textContent = `${doneCount}/${total}`;
-    }
-    if (els.readinessBadge) {
-      els.readinessBadge.textContent = 'Ready';
-    }
+    els.readinessRing.setAttribute('stroke-dasharray', RING_CIRCUMFERENCE.toFixed(2));
+    els.readinessRing.setAttribute('stroke-dashoffset', offset.toFixed(2));
+    els.readinessScoreText.textContent = `${doneCount}/${total}`;
+    els.readinessBadge.textContent = 'Ready';
 
-    if (els.checklistScoreBadge) {
-      els.checklistScoreBadge.textContent = `${doneCount}/${total} Ready`;
-      els.checklistScoreBadge.className = doneCount === total
-        ? 'status-pill pill-emerald tabular-nums'
-        : 'status-pill pill-indigo tabular-nums';
-    }
+    els.checklistScoreBadge.textContent = `${doneCount}/${total} Ready`;
+    els.checklistScoreBadge.className = doneCount === total
+      ? 'status-pill pill-emerald tabular-nums'
+      : 'status-pill pill-indigo tabular-nums';
 
-    // Right 5-col Inspector Rows
-    els.readinessRows.innerHTML = items.map((item) => {
-      const iconHtml = item.done && !item.isAlert ? SVG_CHECK_FILLED : SVG_WARN_TRIANGLE;
-      const subClass = item.subMono ? 'readiness-sub mono' : 'readiness-sub';
+    const iconFor = (item) => {
+      if (item.isAlert) return SVG_WARN_TRIANGLE;
+      return item.done ? SVG_CHECK_FILLED : SVG_NOT_DONE;
+    };
 
-      let actionHtml = '';
-      if (item.hasInlineAction) {
-        if (item.done) {
-          actionHtml = '<button type="button" id="verify-dryrun-btn" class="btn-verify-inline is-verified" disabled>Verified</button>';
-        } else {
-          actionHtml = '<button type="button" id="verify-dryrun-btn" class="btn-verify-inline">Verify Now</button>';
-        }
-      }
-
-      return `
-        <div class="readiness-row" id="readiness-row-${escapeHtml(item.id)}">
+    const changed = setHtmlIfChanged(els.readinessRows, items.map((item) => `
+        <div class="readiness-row" id="readiness-row-${item.id}">
           <div class="readiness-row-left">
-            ${iconHtml}
+            ${iconFor(item)}
             <div class="readiness-text">
               <div class="readiness-title">${escapeHtml(item.title)}</div>
-              <div class="${subClass}">${escapeHtml(item.sub)}</div>
+              <div class="readiness-sub">${escapeHtml(item.sub)}</div>
             </div>
           </div>
-          ${actionHtml}
+          ${item.hasInlineAction && !item.done ? '<button type="button" id="verify-dryrun-btn" class="btn-verify-inline">Try It</button>' : ''}
         </div>
-      `;
-    }).join('');
-
-    const verifyDryRunBtn = document.getElementById('verify-dryrun-btn');
-    if (verifyDryRunBtn && !verifyDryRunBtn.disabled) {
-      verifyDryRunBtn.addEventListener('click', () => verifyDryRunInline(verifyDryRunBtn));
+      `).join(''));
+    const tryAlertBtn = document.getElementById('verify-dryrun-btn');
+    if (changed && tryAlertBtn) {
+      tryAlertBtn.addEventListener('click', () => runFaultReplayAction(tryAlertBtn));
     }
 
-    // Tab 2 Interactive D-7 Checklist (every item toggleable -> live-updates radial ring)
-    els.interactiveChecklist.innerHTML = items.map((item) => {
-      const pillClass = item.isAlert
-        ? 'pill-crimson'
-        : (item.done ? 'pill-emerald' : 'pill-indigo');
-      const statusText = item.done ? item.statusDone : (item.id === 'dryrun' ? 'Pending' : item.statusPending);
-
+    setHtmlIfChanged(els.interactiveChecklist, items.map((item) => {
+      const pillClass = item.isAlert ? 'pill-crimson' : (item.done ? 'pill-emerald' : 'pill-neutral');
       return `
         <div class="check-item ${item.done ? 'is-checked' : ''}">
-          <label class="check-item-label">
-            <input type="checkbox" class="check-item-input" data-check-toggle="${escapeHtml(item.id)}" ${item.done ? 'checked' : ''} />
+          <div class="check-item-label">
+            ${iconFor(item)}
             <span>
               <span class="check-item-title">${escapeHtml(item.title)}</span>
               <span class="check-item-desc">${escapeHtml(item.desc)}</span>
             </span>
-          </label>
-          <span class="status-pill ${pillClass}">${escapeHtml(statusText)}</span>
+          </div>
+          <span class="status-pill ${pillClass}">${escapeHtml(item.done ? item.statusDone : item.statusPending)}</span>
         </div>
       `;
-    }).join('');
-
-    for (const input of els.interactiveChecklist.querySelectorAll('input[data-check-toggle]')) {
-      input.addEventListener('change', (ev) => {
-        const key = ev.target.dataset.checkToggle;
-        checklistOverrides[key] = Boolean(ev.target.checked);
-        renderReadinessAndChecklist(appState);
-      });
-    }
+    }).join(''));
   }
 
   // Lower Full-Width Table: Tracked Claimable Balances + Filter Pills
@@ -719,6 +686,7 @@
   }
 
   function renderTrackedBalances(snap, explorerUrl, isSweeperAlert) {
+    const { isWatching } = currentGuardView();
     const cbs = snap?.claimableBalances || [];
     const nowEpoch = Math.floor(Date.now() / 1000);
     const totalPi = Number(snap?.claimableTotal || 0);
@@ -749,9 +717,9 @@
     const ordered = [...locked, ...claimableNow, ...other];
 
     if (ordered.length === 0) {
-      els.tranchesTbody.innerHTML = '<tr><td colspan="6" class="empty-state">No claimable balances found on this wallet.</td></tr>';
+      setHtmlIfChanged(els.tranchesTbody, '<tr><td colspan="6" class="empty-state">No claimable balances found on this wallet.</td></tr>');
     } else {
-      els.tranchesTbody.innerHTML = ordered.map((cb, idx) => {
+      const rowsChanged = setHtmlIfChanged(els.tranchesTbody, ordered.map((cb, idx) => {
         const trancheNum = String(idx + 1).padStart(2, '0');
         const shortId = shortTrancheId(cb.id);
         const isLocked = cb.state === 'LOCKED' && typeof cb.rem === 'number';
@@ -768,29 +736,31 @@
           ? '(Ready)'
           : (typeof cb.rem === 'number' ? `(${formatHumanWait(cb.rem)})` : '');
 
-        let guardBadgeHtml = '<span class="guard-badge guard-badge-neutral">Queue Standby</span>';
+        let guardBadgeHtml = '<span class="guard-badge guard-badge-neutral">Later</span>';
         if (category === 'priority') {
-          guardBadgeHtml = '<span class="guard-badge guard-badge-indigo">Watch Armed</span>';
+          guardBadgeHtml = isWatching
+            ? '<span class="guard-badge guard-badge-indigo">Watching</span>'
+            : '<span class="guard-badge guard-badge-neutral">Not Watched</span>';
         } else if (category === 'claimable') {
           guardBadgeHtml = '<span class="guard-badge guard-badge-emerald">Claimable Now</span>';
         }
 
         let riskHtml = '<span class="risk-cell is-muted">Scheduled</span>';
         if (isFirstPriority && isSweeperAlert) {
-          riskHtml = '<span class="risk-cell is-crimson"><span class="risk-dot-crimson" aria-hidden="true"></span>Alert \u00b7 Sweeper Active</span>';
+          riskHtml = '<span class="risk-cell is-crimson"><span class="risk-dot-crimson" aria-hidden="true"></span>Drain alert</span>';
         } else if (isLocked && cb.rem <= 86400) {
           riskHtml = `<span class="risk-cell is-crimson"><span class="risk-dot-crimson" aria-hidden="true"></span>T-${Math.max(1, Math.ceil(cb.rem / 3600))}h Imminent</span>`;
         } else if (isLocked && cb.rem <= 3 * 86400) {
-          riskHtml = '<span class="risk-cell is-indigo">D-3 Window \u00b7 Guarded</span>';
+          riskHtml = '<span class="risk-cell is-indigo">Within 3 days</span>';
         } else if (isPriority) {
-          riskHtml = '<span class="risk-cell is-emerald">D-7 Window \u00b7 Guarded</span>';
+          riskHtml = '<span class="risk-cell is-emerald">Within 7 days</span>';
         } else if (category === 'claimable') {
           riskHtml = '<span class="risk-cell is-emerald">Unlocked</span>';
         }
 
         let actionHtml = '';
         if (isFirstPriority) {
-          actionHtml = `<button type="button" class="table-action-btn is-indigo" data-tranche-action="replay" data-tranche-num="${trancheNum}">Dry-Run</button>`;
+          actionHtml = `<button type="button" class="table-action-btn is-indigo" data-tranche-action="replay" data-tranche-num="${trancheNum}">Sample Alert</button>`;
         } else if (category === 'claimable') {
           actionHtml = `<a class="table-action-btn" href="${escapeHtml(explorerUrl)}" target="_blank" rel="noopener noreferrer">Explorer</a>`;
         } else {
@@ -807,10 +777,10 @@
             <td class="text-right" data-label="Action">${actionHtml}</td>
           </tr>
         `;
-      }).join('');
+      }).join(''));
 
       // Wire row action buttons
-      for (const btn of els.tranchesTbody.querySelectorAll('button[data-tranche-action]')) {
+      for (const btn of rowsChanged ? els.tranchesTbody.querySelectorAll('button[data-tranche-action]') : []) {
         btn.addEventListener('click', () => {
           const action = btn.dataset.trancheAction;
           const num = btn.dataset.trancheNum;
@@ -1075,16 +1045,6 @@
     const tsLabel = formatShortUtc(r.createdAt) || `${String(r.createdAt || '').slice(0, 19).replace('T', ' ')} UTC`;
     const linkedHtml = renderLinkedMessageHtml(r);
 
-    if (activePreviewTab === 'telegram') {
-      els.apMessage.innerHTML = `
-        <div class="lg-ap-telegram">
-          <p class="lg-ap-msg-text">${linkedHtml}</p>
-          <div class="lg-ap-telegram-ts mono">${escapeHtml(tsLabel)}</div>
-        </div>
-      `;
-      return;
-    }
-
     if (activePreviewTab === 'json') {
       const { text } = buildWebhookPlainText(r);
       const payload = {
@@ -1145,9 +1105,9 @@
 
   function renderAlertPreview(state) {
     const rt = state?.runtime || {};
-    els.apNotice.textContent = rt.webhookConfigured
-      ? 'Webhook active. Preview matches the outbound alert format.'
-      : 'Preview format for Discord, Telegram, or JSON webhooks (no webhook configured on preview).';
+    if (rt.webhookConfigured) els.apNotice.textContent = 'This message goes to your webhook.';
+    else if (rt.isPreviewMode) els.apNotice.textContent = 'Message format only. This preview does not send alerts.';
+    else els.apNotice.textContent = 'Message format only. No webhook is set, so nothing is sent.';
 
     const r = pickPreviewReceipt(state);
     activePreviewReceipt = r;
@@ -1155,9 +1115,9 @@
     if (!r) {
       const syncMsg = liveRefreshStatus === 'syncing'
         ? 'Syncing latest Pi Mainnet receipt for browser verification...'
-        : 'Click Run Fault Replay above to seal a 90.93% sweeper alert and verify its SHA-256 receipt.';
+        : 'Click Run Fault Replay above to make a sample 90.93% drain alert and check its SHA-256 receipt.';
       els.apMessage.innerHTML = `<div class="lg-ap-empty-box">${escapeHtml(syncMsg)}</div>`;
-      els.apReceipt.innerHTML = '';
+      setHtmlIfChanged(els.apReceipt, '');
       els.apReceipt.hidden = true;
       return;
     }
@@ -1171,7 +1131,7 @@
     const prettyPayload = formatPrettyPayload(r.payloadJson);
     const secureOk = Boolean(window.isSecureContext && window.crypto && window.crypto.subtle);
 
-    els.apReceipt.innerHTML = `
+    const receiptChanged = setHtmlIfChanged(els.apReceipt, `
       <div class="lg-ap-receipt-head">
         <span class="lg-ap-receipt-title">Receipt #${String(r.seq).padStart(3, '0')}</span>
         <span class="lg-ap-prev mono">prev: ${escapeHtml(shortHash(r.prevHash))}</span>
@@ -1193,7 +1153,8 @@
         ${secureOk ? '' : '<p class="lg-ap-note">Browser hash check needs HTTPS or localhost.</p>'}
         <div id="ap-verify-result" aria-live="polite"></div>
       </div>
-    `;
+    `);
+    if (!receiptChanged) return;
 
     const copyBtn = document.getElementById('ap-copy-hash-btn');
     if (copyBtn) {
@@ -1350,10 +1311,80 @@
     }
   }
 
+  function applyWatchStatus(watch) {
+    watchStatus = watch;
+    watchStatusAtMs = Date.now();
+    connectionLost = false;
+  }
+
+  function renderDrainStrip() {
+    const drains = guardStatus.listDrains(watchStatus);
+    const ids = drains.map((d) => d.id).join('|');
+    document.title = drains.length > 0 ? `ALERT - ${PAGE_TITLE}` : PAGE_TITLE;
+    if (!ids) {
+      if (isDrainOnStrip) hideAlert();
+      shownDrainIds = '';
+      return;
+    }
+    const stripIsFree = !els.alertStrip.classList.contains('visible');
+    if (ids === dismissedDrainIds || (ids === shownDrainIds && !stripIsFree)) return;
+    showAlert('crimson', watchStatus.isPreviewMode ? 'Drain found:' : 'ALERT:', drains.map((d) => d.text).join(' '));
+    isDrainOnStrip = true;
+    shownDrainIds = ids;
+  }
+
+  function renderWatchedWallets() {
+    const wallets = watchStatus?.wallets || [];
+    els.watchedWallets.hidden = wallets.length === 0;
+    const changed = setHtmlIfChanged(els.watchedWallets, `<span class="watched-label">Watching:</span>${wallets.map((w) => `
+      <span class="watched-chip${w.publicKey === watchStatus.current?.publicKey ? ' is-current' : ''}">
+        <button type="button" class="mono" data-show-wallet="${escapeHtml(w.publicKey)}">${escapeHtml(shortKey(w.publicKey))}</button>
+        ${w.source === 'screen' ? `<button type="button" class="chip-stop" data-stop-wallet="${escapeHtml(w.publicKey)}" aria-label="Stop watching ${escapeHtml(shortKey(w.publicKey))}">Stop</button>` : ''}
+      </span>`).join('')}`);
+    if (!changed) return;
+    for (const btn of els.watchedWallets.querySelectorAll('[data-show-wallet]')) {
+      btn.addEventListener('click', () => submitWatch(btn.dataset.showWallet, null, els.quickKeyInput, els.quickGuardHint));
+    }
+    for (const btn of els.watchedWallets.querySelectorAll('[data-stop-wallet]')) {
+      btn.addEventListener('click', () => stopWatching(btn.dataset.stopWallet));
+    }
+  }
+
+  // Everything that says whether LockGuard Desk is watching. Also runs on a timer, because
+  // "fine" turns into "old" when no new answer arrives.
+  function renderGuardStatus() {
+    if (!appState) return;
+    const isReplay = appState.mode === 'SIMULATED_REPLAY';
+    const view = currentGuardView();
+    const tone = isReplay ? 'alert' : view.tone;
+
+    els.heroGuardPill.className = `obsidian-guard-pill is-${tone}`;
+    els.heroGuardText.textContent = isReplay
+      ? `SAMPLE ALERT \u00b7 ${Number(appState.sweeper?.maxOutflowRatioPct || 0).toFixed(2)}% LEFT IN 60 MIN`
+      : view.pill;
+    els.topbarStatusDot.className = `status-dot is-${tone}${tone === 'safe' ? ' status-dot-pulse' : ''}`;
+    els.topbarStatusText.textContent = isReplay ? 'Sample alert, not real' : view.topbar;
+    els.channelNotice.className = `channel-notice is-${view.noticeTone}`;
+    els.channelNotice.textContent = view.notice;
+
+    renderWatchedWallets();
+    renderDrainStrip();
+    renderReadinessAndChecklist(appState);
+    updateTimelineTiles(activeUnlockEpoch ? Math.max(0, activeUnlockEpoch - Math.floor(Date.now() / 1000)) : null);
+  }
+
   // Master State Renderer
   function renderState(incomingState) {
     let state = incomingState;
-    if (!state?.snapshot && state?.mode !== 'SIMULATED_REPLAY' && sampleHelper) {
+    if (state.watch) applyWatchStatus(state.watch);
+    const pendingKey = !state.snapshot && state.watch?.current?.publicKey;
+    if (pendingKey) {
+      // The watched wallet has no data yet: say so instead of showing the sample wallet
+      state = {
+        ...state,
+        snapshot: { publicKey: pendingKey, isMissing: true, availableBalance: 0, claimableTotal: 0, claimableBalances: [], payments: [], nextUnlock: null },
+      };
+    } else if (!state?.snapshot && state?.mode !== 'SIMULATED_REPLAY' && sampleHelper) {
       const fallback = sampleHelper.buildVerifiedSampleState(Date.now());
       state = {
         ...fallback,
@@ -1377,13 +1408,6 @@
     const walletKey = snap?.publicKey || rt.samplePublicKey || sampleHelper?.SAMPLE_KEY || '';
     const explorerUrl = snap?.explorerAccountUrl || `${rt.explorerBase || 'https://blockexplorer.minepi.com/mainnet'}/account/${walletKey}`;
     if (els.topbarWalletKey) els.topbarWalletKey.textContent = shortKey(walletKey);
-    if (els.topbarStatusDot) els.topbarStatusDot.classList.toggle('is-replay', isReplay);
-    if (els.topbarStatusText) {
-      els.topbarStatusText.textContent = isReplay
-        ? 'Fault Replay \u00b7 Isolated Sandbox'
-        : 'Pi Mainnet \u00b7 Watchtower Active';
-    }
-
     // Mode switch & Obsidian stage replay border
     els.heroStage.classList.toggle('is-replay', isReplay);
     els.modeLiveBtn.className = isReplay ? 'mode-seg' : 'mode-seg active';
@@ -1391,52 +1415,49 @@
     els.modeReplayBtn.className = isReplay ? 'mode-seg active-replay' : 'mode-seg';
     els.modeReplayBtn.setAttribute('aria-pressed', String(isReplay));
 
-    // Honest Hero Guard Badge (calm emerald on clean wallet, pulsing crimson on Fault Replay / >=85% drain)
-    if (isSweeperAlert) {
-      els.heroGuardPill.className = 'obsidian-guard-pill is-alert';
-      els.heroGuardText.textContent = `SWEEPER ALERT \u00b7 ${ratioPct.toFixed(2)}% OUTFLOW`;
-    } else {
-      els.heroGuardPill.className = 'obsidian-guard-pill is-safe';
-      const pctLabel = pw && Number(pw.outflowTotalPi) > 0 && ratioPct === 0
-        ? '<0.01%'
-        : `${ratioPct.toFixed(2)}%`;
-      els.heroGuardText.textContent = `GUARD ARMED \u00b7 ${pctLabel} 60M OUTFLOW`;
-    }
-
     // Obsidian Hero Countdown + Real Balance
     const cbs = snap.claimableBalances || [];
     const readyNowCount = cbs.filter((c) => c.state === 'CLAIMABLE_NOW').length;
     els.explorerLink.href = explorerUrl;
     els.explorerLink.textContent = shortKey(walletKey);
-    els.heroAvailPi.textContent = `${formatNumber(snap.availableBalance)} Pi available`;
+    els.heroAvailPi.textContent = snap.isMissing ? 'balance not loaded yet' : `${formatNumber(snap.availableBalance)} Pi available`;
+
+    const warnings = state.lockupWarnings || [];
+    let lockupLabel = '';
+    if (warnings.some((w) => w.severity === 'ALERT')) lockupLabel = 'WARNING \u00b7 UNLOCKS WITHIN 1 HOUR';
+    else if (warnings.some((w) => w.severity === 'WARN')) lockupLabel = `WARNING \u00b7 UNLOCKS WITHIN ${rt.lockupWarnHours} HOURS`;
+    els.heroEyebrowLabel.parentElement.classList.toggle('is-warning', !isReplay && Boolean(lockupLabel));
 
     if (snap.nextUnlock && typeof snap.nextUnlock.secondsUntilUnlock === 'number') {
       activeUnlockEpoch = snap.nextUnlock.unlockAtEpoch || (Math.floor(Date.now() / 1000) + snap.nextUnlock.secondsUntilUnlock);
       const remNow = Math.max(0, activeUnlockEpoch - Math.floor(Date.now() / 1000));
       els.countdownClock.textContent = formatDuration(remNow);
       startCountdownTick();
-      updateTimelineTiles(remNow);
 
       els.heroEyebrowLabel.textContent = isReplay
         ? 'SIMULATED REPLAY \u00b7 T-18H UNLOCK ALERT'
-        : 'NEXT PRIORITY UNLOCK \u00b7 TRANCHE #01';
+        : (lockupLabel || 'NEXT PRIORITY UNLOCK \u00b7 TRANCHE #01');
       els.countdownKicker.textContent = isReplay ? 'SIMULATED UNLOCK WINDOW' : 'NEXT UNLOCK WINDOW';
       els.heroUnlockAmount.textContent = `${formatNumber(snap.nextUnlock.amount)} Pi`;
     } else {
       activeUnlockEpoch = null;
       if (countdownTimer) clearInterval(countdownTimer);
-      els.countdownClock.textContent = readyNowCount > 0 ? 'Claimable Now' : 'No Lockups';
-      updateTimelineTiles(readyNowCount > 0 ? 0 : null);
-      els.heroEyebrowLabel.textContent = readyNowCount > 0
-        ? 'UNLOCK WINDOW REACHED \u00b7 CLAIMABLE NOW'
-        : 'WATCHTOWER ACTIVE \u00b7 NO LOCKED TRANCHES';
+      if (snap.isMissing) {
+        els.countdownClock.textContent = 'Not loaded';
+        els.heroEyebrowLabel.textContent = 'WAITING FOR PI MAINNET';
+      } else {
+        els.countdownClock.textContent = readyNowCount > 0 ? 'Claimable Now' : 'No Lockups';
+        els.heroEyebrowLabel.textContent = readyNowCount > 0
+          ? 'UNLOCK WINDOW REACHED \u00b7 CLAIMABLE NOW'
+          : 'NO LOCKED BALANCES';
+      }
       els.countdownKicker.textContent = 'NEXT UNLOCK WINDOW';
-      els.heroUnlockAmount.textContent = `${formatNumber(snap.claimableTotal)} Pi`;
+      els.heroUnlockAmount.textContent = snap.isMissing ? '' : `${formatNumber(snap.claimableTotal)} Pi`;
     }
 
     // Telemetry Sparkline + Readiness Ring + Tracked Claimable Balances Table
     renderHeroTelemetryBar(state);
-    renderReadinessAndChecklist(state);
+    renderGuardStatus();
     renderTrackedBalances(snap, explorerUrl, isSweeperAlert);
 
     // Tab 3: Sweeper Outflow Guard
@@ -1452,10 +1473,11 @@
         ? `<strong class="mono">${outPi} Pi</strong> left in one 60-minute window out of <span class="mono">${prePi} Pi</span> pre-window balance (exceeds ${thresholdPct}% threshold).`
         : `Rapid outflow of ${ratioPct.toFixed(2)}% exceeded the ${thresholdPct}% alert threshold.`;
     } else {
-      els.sweeperHeadline.className = 'sweeper-headline sweeper-ok';
-      els.sweeperHeadline.textContent = 'Protected \u00b7 no rapid drain detected';
-      els.sweeperBadge.className = 'status-pill pill-emerald';
-      els.sweeperBadge.textContent = 'Protected';
+      const view = currentGuardView();
+      els.sweeperHeadline.className = `sweeper-headline${view.isHealthy ? ' sweeper-ok' : ''}`;
+      els.sweeperHeadline.textContent = view.isHealthy ? 'No fast drain found at the last check' : 'No good recent check';
+      els.sweeperBadge.className = `status-pill ${view.isWatching ? 'pill-emerald' : 'pill-neutral'}`;
+      els.sweeperBadge.textContent = view.isWatching ? 'Watching' : 'Not Watching';
 
       if (pw && Number(pw.outflowTotalPi) > 0) {
         const pctStr = ratioPct === 0 ? '<0.01%' : `${ratioPct.toFixed(2)}%`;
@@ -1491,9 +1513,9 @@
       const waitText = liveRefreshStatus === 'syncing'
         ? 'Syncing verified Pi Mainnet receipts...'
         : 'Click Run Fault Replay above to seal deterministic audit receipts.';
-      els.ledgerTbody.innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(waitText)}</td></tr>`;
+      setHtmlIfChanged(els.ledgerTbody, `<tr><td colspan="5" class="empty-state">${escapeHtml(waitText)}</td></tr>`);
     } else {
-      els.ledgerTbody.innerHTML = receipts.map((r) => {
+      setHtmlIfChanged(els.ledgerTbody, receipts.map((r) => {
         const isTamperedRow = !ver.ok && ver.failedSeq === r.seq;
         const linkHtml = r.explorerUrl
           ? `<a class="card-link" href="${escapeHtml(r.explorerUrl)}" target="_blank" rel="noopener noreferrer">Explorer</a>`
@@ -1515,7 +1537,7 @@
             <td class="text-right">${linkHtml}</td>
           </tr>
         `;
-      }).join('');
+      }).join(''));
     }
 
     renderAlertPreview(state);
@@ -1571,7 +1593,7 @@
     }
   }
 
-  async function submitWatch(publicKey, triggerBtn, inputEl, hintEl) {
+  async function submitWatch(publicKey, triggerBtn, inputEl, hintEl, { persist = true } = {}) {
     if (enforceLocalSecretGuard(publicKey, inputEl, hintEl)) {
       return;
     }
@@ -1589,14 +1611,17 @@
       try {
         const data = await apiRequest('/api/watch', {
           method: 'POST',
-          body: JSON.stringify({ publicKey: validation.publicKey }),
+          body: JSON.stringify({ publicKey: validation.publicKey, persist }),
         });
         liveRefreshStatus = 'live';
         hideAlert();
         setInputHint(hintEl, '', '');
-        if (els.quickWatchDrawer) els.quickWatchDrawer.hidden = true;
+        inputEl.value = '';
         renderState(data);
-        showToast(`Live watchtower synced for ${shortKey(validation.publicKey)}.`);
+        const key = shortKey(validation.publicKey);
+        if (data.watch.isPreviewMode) showToast(`Checked ${key} once. This preview does not keep watching.`);
+        else if (!persist) showToast(`Showing ${key}. It is a sample and is not watched.`);
+        else showToast(`Now watching ${key}. This continues after a restart.`);
       } catch (err) {
         if (err.data?.horizon) {
           renderHorizonHealth(err.data.horizon);
@@ -1604,6 +1629,16 @@
         showAlert('crimson', 'Watch failed', err.message);
       }
     });
+  }
+
+  async function stopWatching(publicKey) {
+    try {
+      const data = await apiRequest('/api/unwatch', { method: 'POST', body: JSON.stringify({ publicKey }) });
+      renderState(data);
+      showToast(`Stopped watching ${shortKey(publicKey)}.`);
+    } catch (err) {
+      showAlert('crimson', 'Could not stop', err.message);
+    }
   }
 
   async function submitNodeProbe(nodeTarget) {
@@ -1639,46 +1674,20 @@
     });
   }
 
-  async function verifyDryRunInline(btn) {
-    btn.disabled = true;
-    btn.textContent = 'Verifying...';
-    try {
-      const wasReplay = appState?.mode === 'SIMULATED_REPLAY';
-      await apiRequest('/api/replay/run', { method: 'POST', body: '{}' });
-      checklistOverrides.dryrun = true;
-      if (!wasReplay) {
-        const liveData = await apiRequest('/api/mode', {
-          method: 'POST',
-          body: JSON.stringify({ mode: 'LIVE_MAINNET' }),
-        });
-        renderState(liveData);
-      } else {
-        const stateData = await apiRequest('/api/state');
-        renderState(stateData);
-      }
-      showToast('Fault Replay dry-run verified: 90.93% guard & SHA-256 chain passed (5/5 Ready).');
-    } catch {
-      checklistOverrides.dryrun = true;
-      renderReadinessAndChecklist(appState);
-      showToast('Fault Replay dry-run marked verified (5/5 Ready).');
-    }
-  }
-
   async function runFaultReplayAction(triggerBtn, { switchToLab = false } = {}) {
     await withButtonLoading(triggerBtn, 'Replaying...', [els.replayBtn, els.dryRunBtn, els.checklistRunReplayBtn], async () => {
       try {
         const data = await apiRequest('/api/replay/run', { method: 'POST', body: '{}' });
-        checklistOverrides.dryrun = true;
         setInputHint(els.guardHint, '', '');
         setInputHint(els.quickGuardHint, '', '');
         showAlert(
           'amber',
-          'Simulated fault replay active:',
-          'Showing isolated 90.93% sweeper drain and T-18h lockup warning. Return to Live Mainnet anytime.',
+          'Sample alert:',
+          'This is a made-up 90.93% drain that shows what an alert looks like. Your wallet is not touched.',
           { showReturnLive: true }
         );
         renderState(data);
-        showToast('Fault Replay dry-run completed: 90.93% sweeper alert sealed (5/5 Ready).');
+        showToast('Sample alert shown. Nothing was sent.');
         if (switchToLab) {
           setActiveNav('lab');
         }
@@ -1696,7 +1705,7 @@
       });
       hideAlert();
       renderState(data);
-      showToast('Returned to live Pi Mainnet watchtower feed.');
+      showToast('Back to live Pi Mainnet data.');
     } catch (err) {
       showAlert('crimson', 'Mode switch error', err.message);
     }
@@ -1759,7 +1768,7 @@
     submitWatch(els.keyInput.value, els.watchBtn, els.keyInput, els.guardHint);
   });
 
-  els.quickWatchDrawer.addEventListener('submit', (ev) => {
+  els.quickWatchForm.addEventListener('submit', (ev) => {
     ev.preventDefault();
     submitWatch(els.quickKeyInput.value, els.quickWatchSubmit, els.quickKeyInput, els.quickGuardHint);
   });
@@ -1768,14 +1777,14 @@
     const sampleKey = appState?.runtime?.samplePublicKey || sampleHelper?.SAMPLE_KEY;
     els.keyInput.value = '';
     setInputHint(els.guardHint, '', '');
-    submitWatch(sampleKey, els.sampleBtn, els.keyInput, els.guardHint);
+    submitWatch(sampleKey, els.sampleBtn, els.keyInput, els.guardHint, { persist: false });
   });
 
   els.quickSampleBtn.addEventListener('click', () => {
     const sampleKey = appState?.runtime?.samplePublicKey || sampleHelper?.SAMPLE_KEY;
     els.quickKeyInput.value = '';
     setInputHint(els.quickGuardHint, '', '');
-    submitWatch(sampleKey, els.quickSampleBtn, els.quickKeyInput, els.quickGuardHint);
+    submitWatch(sampleKey, els.quickSampleBtn, els.quickKeyInput, els.quickGuardHint, { persist: false });
   });
 
   els.dryRunBtn.addEventListener('click', () => runFaultReplayAction(els.dryRunBtn, { switchToLab: false }));
@@ -1826,11 +1835,10 @@
         method: 'POST',
         body: JSON.stringify({ mode: 'SIMULATED_REPLAY' }),
       });
-      checklistOverrides.dryrun = true;
       showAlert(
         'amber',
-        'Simulated fault replay active:',
-        'Viewing isolated simulated receipts (90.93% sweeper drain and T-18h lockup). Switch back to Live Mainnet anytime.',
+        'Sample alert:',
+        'This is a made-up 90.93% drain that shows what an alert looks like. Your wallet is not touched.',
         { showReturnLive: true }
       );
       renderState(data);
@@ -1931,7 +1939,11 @@
     window.location.href = `/api/ledger/export?format=json&mode=${encodeURIComponent(mode)}`;
   });
 
-  els.alertDismiss.addEventListener('click', hideAlert);
+  els.alertDismiss.addEventListener('click', () => {
+    if (isDrainOnStrip) dismissedDrainIds = shownDrainIds;
+    hideAlert();
+    renderDrainStrip();
+  });
 
   // Modal Helpers (Privacy / Terms)
   function openModal(title, html) {
@@ -1950,7 +1962,7 @@
       'Privacy Policy',
       `
         <p>LockGuard Desk is a login-free, read-only Pi Mainnet monitoring tool. No accounts, tracking cookies, trackers, or secret keys are collected. Stateless preview mode sets only an opaque HttpOnly session cookie (<code>lg_preview_sid</code>) to isolate each visitor's in-memory session.</p>
-        <p>In <code>PREVIEW_MODE=read-only-stateless</code>, 0 bytes are persisted to disk. In SoloHost local mode, tamper-evident receipts stay strictly on your local Docker volume (<code>/data/lockguard.db</code>).</p>
+        <p>In <code>PREVIEW_MODE=read-only-stateless</code>, 0 bytes are persisted to disk. In SoloHost local mode, receipts and the public addresses you watch stay on your local Docker volume (<code>/data/lockguard.db</code>).</p>
         <p><a class="card-link" href="/privacy">Open full standalone /privacy page</a></p>
       `
     );
@@ -1985,7 +1997,7 @@
   async function hydrateLiveOnMount() {
     try {
       const serverState = await apiRequest('/api/state');
-      if (serverState.snapshot || serverState.mode === 'SIMULATED_REPLAY') {
+      if (serverState.watch.current || serverState.mode === 'SIMULATED_REPLAY') {
         liveRefreshStatus = 'live';
         renderState(serverState);
         return;
@@ -1996,7 +2008,7 @@
 
       const liveState = await apiRequest('/api/watch', {
         method: 'POST',
-        body: JSON.stringify({ publicKey: sampleKey }),
+        body: JSON.stringify({ publicKey: sampleKey, persist: false }),
       });
       liveRefreshStatus = 'live';
       renderState(liveState);
@@ -2006,5 +2018,29 @@
     }
   }
 
-  hydrateLiveOnMount();
+  // 3. Keep this screen in step with the server without a reload (SoloHost only; the preview
+  //    does not watch anything, so there is nothing to follow)
+  async function followWatchStatus() {
+    for (;;) {
+      try {
+        const since = encodeURIComponent(watchStatus?.revision || '');
+        const { watch } = await apiRequest(`/api/watch/status?since=${since}`, { signal: AbortSignal.timeout(30_000) });
+        if (watch.isPreviewMode) {
+          if (!watchStatus) applyWatchStatus(watch);
+          renderGuardStatus();
+          return;
+        }
+        if (connectionLost || watch.revision !== watchStatus?.revision) {
+          renderState(await apiRequest('/api/state'));
+        }
+      } catch {
+        connectionLost = true;
+        renderGuardStatus();
+        await new Promise((resolve) => { setTimeout(resolve, 2000); });
+      }
+    }
+  }
+
+  setInterval(renderGuardStatus, 5000);
+  hydrateLiveOnMount().then(followWatchStatus);
 })();

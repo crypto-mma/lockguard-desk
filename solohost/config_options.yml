@@ -19,7 +19,7 @@ fields:
     type: text
     required: false
     default: ""
-    help: Comma-separated 56-character Pi Mainnet G... public keys to monitor continuously. Leave blank to watch on demand in the UI. Secret keys (S...) and seed phrases are blocked.
+    help: Optional. Public addresses (start with G, separated by commas) to watch all the time. You can leave this blank and enter your address on the LockGuard Desk screen instead; it is also watched all the time and kept after a restart. Drain and unlock warnings always show on the screen. Never enter a passphrase or S... secret key.
     env_comment: Watch-only G... public keys (comma-separated, never secret seeds)
 
   - name: ALLOWED_RECIPIENTS
@@ -27,7 +27,7 @@ fields:
     type: text
     required: false
     default: ""
-    help: Comma-separated G... public keys trusted as normal destinations. Rapid outflows outside this list trigger the Sweeper Outflow Guard.
+    help: Optional. Public addresses you often send Pi to, separated by commas. Payments to them never count toward the drain alert, so add your own other wallets and exchanges here to avoid false alerts.
     env_comment: Trusted G... destinations excluded from sweeper outflow alerts
 
   - name: NODE_PROBE_ENABLED
@@ -48,7 +48,7 @@ fields:
     type: text
     required: false
     default: ""
-    help: Optional hostname or LAN/public IP of your Pi Node for TCP reachability monitoring (for example node.example.com or your LAN IP).
+    help: Optional hostname or LAN/public IP of your Pi Node (for example node.example.com or your LAN IP). Turns on the node down alert. Leave blank for no node checks.
     visible_if:
       field: NODE_PROBE_ENABLED
       in: ["true"]
@@ -78,7 +78,7 @@ fields:
     type: number
     required: true
     default: "24"
-    help: Emit a LOCKUP_WARNING receipt when a claimable balance unlocks within this many hours (valid range 1 to 8760, default 24).
+    help: Turns on the unlock warning when a locked balance opens within this many hours (1 to 8760, default 24). The screen shows it, and the webhook gets one message per hour until the unlock.
     env_comment: Lockup warning threshold in hours before unlock
 
   - name: SWEEPER_THRESHOLD_PCT
@@ -86,7 +86,7 @@ fields:
     type: number
     required: true
     default: "85"
-    help: Percentage of available Pi balance flowing rapidly to non-allowlisted destinations before triggering SWEEPER_ALERT (valid range 10 to 100, default 85).
+    help: Drain alert. Fires when this share of the available Pi leaves for addresses outside the allowed list within 60 minutes (10 to 100, default 85).
     env_comment: Sweeper outflow ratio percentage threshold (10 to 100)
 
   - name: WEBHOOK_URL
@@ -95,5 +95,5 @@ fields:
     required: false
     default: ""
     preserve_if_blank: true
-    help: Optional webhook URL for WARN and ALERT receipts. Leave blank when re-saving to keep your previously stored webhook URL. Never printed in logs or UI.
+    help: Turns on alerts outside this app. Drain, unlock and node down warnings are sent to this Discord, Slack or JSON webhook. If no URL is saved, warnings show only on the LockGuard Desk screen. Leave blank when re-saving to keep the URL you saved before. Never printed in logs or UI.
     env_comment: Optional Discord/Slack/JSON webhook URL (kept private)

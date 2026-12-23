@@ -279,7 +279,7 @@ test('X-Forwarded-For spoofing does NOT bypass rate limit when TRUST_PROXY=false
   }
 });
 
-test('v1.3.0 healthz version and Stitch Obsidian Vault UI HTML contract (zero CDN, zero placeholders, 3 tabs, instant preload)', async () => {
+test('healthz version and Stitch Obsidian Vault UI HTML contract (zero CDN, zero placeholders, 3 tabs, instant preload)', async () => {
   const config = loadConfig({
     PREVIEW_MODE: 'read-only-stateless',
     PORT: '0',
@@ -292,13 +292,15 @@ test('v1.3.0 healthz version and Stitch Obsidian Vault UI HTML contract (zero CD
   try {
     const health = await (await fetch(`${base}/healthz`)).json();
     assert.equal(health.status, 'ok');
-    assert.equal(health.version, '1.3.0');
+    assert.equal(health.version, '1.4.0');
+    assert.equal(health.commit, null);
 
     const html = await (await fetch(`${base}/`)).text();
     assert.ok(html.includes('Rescue Desk'), 'Expected Rescue Desk tab');
     assert.ok(html.includes('D-7 Checklist'), 'Expected D-7 Checklist tab');
     assert.ok(html.includes('Sweeper Risk Lab'), 'Expected Sweeper Risk Lab tab');
-    assert.ok(html.includes('Pi Mainnet &middot; Watchtower Active'), 'Expected watchtower status pill');
+    assert.ok(html.includes('id="quick-key-input"'), 'Expected the wallet address input on the first screen');
+    assert.ok(!/GUARD ARMED|Watchtower Active|Alert Armed/i.test(html), 'Initial HTML must not claim that a wallet is being watched');
     assert.ok(html.includes('id="countdown-clock"'), 'Expected single-line countdown clock');
     assert.ok(html.includes('Sweeper Defense Readiness'), 'Expected Sweeper Defense Readiness card');
     assert.ok(html.includes('Tracked Claimable Balances'), 'Expected Tracked Claimable Balances table');

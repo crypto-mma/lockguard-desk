@@ -50,8 +50,9 @@
     const lastGood = ageMs === null ? 'No successful check yet.' : `Last good check ${formatAge(ageMs)}.`;
     const count = watch?.wallets?.length || 0;
     const watchingLabel = `Watching ${count} wallet${count === 1 ? '' : 's'}`;
-    const isStale = current?.check === 'STALE' || (ageMs !== null && ageMs > current.staleAfterMs);
-    const isHealthy = !connectionLost && current?.check === 'OK' && !isStale;
+    // A one-time look (sample or preview) does not promise fresh data, so only watched wallets go stale
+    const isStale = Boolean(current?.monitored) && ageMs !== null && ageMs > current.staleAfterMs;
+    const isHealthy = !connectionLost && ['OK', 'STALE'].includes(current?.check) && !isStale;
     const invalid = watch?.invalidSettingsKeys || 0;
     const channel = invalid > 0
       ? { tone: 'bad', text: `WATCH_PUBLIC_KEYS has ${invalid} entr${invalid === 1 ? 'y that is' : 'ies that are'} not a valid public address and not watched. Fix it in the settings.` }

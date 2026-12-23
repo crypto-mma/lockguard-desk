@@ -1,9 +1,13 @@
 FROM node:22-alpine
 
+# Set by the release build so /healthz can report which commit is running
+ARG GIT_COMMIT=""
+
 ENV NODE_ENV=production \
     PORT=8080 \
     HOST=0.0.0.0 \
-    DATA_DIR=/data
+    DATA_DIR=/data \
+    GIT_COMMIT=$GIT_COMMIT
 
 WORKDIR /app
 

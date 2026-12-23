@@ -248,6 +248,9 @@ export class LockGuardEngine {
     const inserted = [snapshotEvent, ...lockupWarnings, ...sweeper.events]
       .map((ev) => this.liveLedger.append(ev))
       .filter((res) => res.inserted);
+    if (inserted.some(({ receipt }) => receipt.eventType === 'SWEEPER_ALERT')) {
+      this.state.activeMode = 'LIVE_MAINNET'; // a real drain must not hide behind an open sample alert
+    }
 
     this.walletRecords.set(publicKey, {
       snapshot,

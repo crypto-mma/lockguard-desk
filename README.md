@@ -4,7 +4,7 @@
 
 ### Live Read-Only HTTPS Preview: [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com)
 
-No install, no login, no passphrase. The preview opens immediately with a live, verified **Sample Mainnet Watch** already active (instant first paint from a timestamped Pi Mainnet snapshot, refreshed seamlessly against live `api.mainnet.minepi.com` Horizon in the background). Each visitor gets a stateless, isolated in-memory session (`0 bytes` written to disk). The free Render instance is kept warm automatically by [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml) (5-minute `/healthz` heartbeat via `*/5 * * * *`).
+No install, no login, no passphrase. The preview opens immediately with a live, verified **Sample Mainnet Watch** already active (instant first paint from a timestamped Pi Mainnet snapshot, refreshed seamlessly against live `api.mainnet.minepi.com` Horizon in the background). Each visitor gets a stateless, isolated in-memory session (`0 bytes` written to disk). **The preview does not send alerts and does not keep watching the wallet you enter.** Alerts work in the SoloHost install. The free Render instance is kept warm automatically by [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml) (5-minute `/healthz` heartbeat via `*/5 * * * *`).
 
 ### Official Demo Video: [https://youtu.be/9qWYzfMFl2o](https://youtu.be/9qWYzfMFl2o)
 
@@ -18,10 +18,39 @@ Running a Pi Node and watching Mainnet lockup expirations usually meant refreshi
 
 ## First 60 Seconds Verification Flow (Zero Install)
 
-1. Open [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com) (zero login, zero passphrase, stateless per-visitor isolated session). The **Rescue Desk** opens with a one-sentence headline ("For Pi holders: see when your locked Pi unlocks and get an alert if your wallet is drained fast.") above a live watched Pi Mainnet wallet (`GBKIF7...CGNG`) inside the high-contrast Obsidian Unlock stage showing the 1-line live lockup countdown, Rescue Timeline (`D-7 -> D-3 -> D-1 -> T-0`), live Horizon telemetry sparkline (`bench/soak-24h.json` + live RTT), circular **Sweeper Defense Readiness** ring (`4/5 Ready`), and **Tracked Claimable Balances** table with filter pills (`All 14 / Priority / Upcoming / Claimable`).
-2. Click **Arm Unlock Rescue** (or the **D-7 Checklist** tab) to toggle interactive pre-unlock checks (live-updating the circular Readiness ring from `4/5` to `5/5 Ready`), watch any 56-character `G...` public key, test the 0-byte local seed blocker, and inspect all tracked claimable balances.
-3. Open **Sweeper Risk Lab** and click **Run Fault Replay** to trigger an isolated 6-scenario fault simulation (`90.93%` rapid outflow alert crossing the `85%` threshold + `T-18h` lockup warning), click **Verify in browser** (WebCrypto `SHA-256` -> `Match`, 0 network calls), then click **Test 1-Byte Tamper** to catch `CHAIN TAMPERED` and confirm `Mismatch` locally in-browser.
+1. Open [https://lockguard-desk-preview.onrender.com](https://lockguard-desk-preview.onrender.com) (zero login, zero passphrase, stateless per-visitor isolated session). The **Rescue Desk** opens with a one-sentence headline ("For Pi holders: see when your locked Pi unlocks and get an alert if your wallet is drained fast."), the wallet address input, and a live sample Pi Mainnet wallet (`GBKIF7...CGNG`) with its unlock countdown. The status says `PREVIEW · NO ALERTS`, because the preview only looks once.
+2. Paste any 56-character `G...` public address and click **Watch My Wallet** to see its unlock dates, balances and peak 60-minute outflow. The **Sweeper Defense Readiness** card shows five live checks (`3/5` in the preview, because drain watching is off there).
+3. Click **Try a Sample Alert** to see a made-up `90.93%` drain cross the `85%` line. Open **Sweeper Risk Lab**, click **Verify in browser** (WebCrypto `SHA-256` -> `Match`, 0 network calls), then **Test 1-Byte Tamper** to catch `CHAIN TAMPERED` and confirm `Mismatch` locally in-browser.
 4. In **Sweeper Risk Lab**, test the **Zero-Secret Local Key Guard** (`0 bytes sent`) and optional **Pi Node `:31400` Probe** (SSRF-guarded against RFC1918/loopback/IPv6 private ranges in preview mode).
+
+## Which Setting Turns On Which Alert
+
+In the SoloHost install, a wallet is watched all the time as soon as you enter it on the screen or put it in `WATCH_PUBLIC_KEYS`. Wallets entered on the screen are saved (public address only) and are still watched after a restart. No other setting is needed for warnings on the screen.
+
+| Alert | When | Turned on by | On the screen | To your webhook (`WEBHOOK_URL` set) |
+| --- | --- | --- | --- | --- |
+| Fast drain | `SWEEPER_THRESHOLD_PCT` (default 85%) or more of the available Pi leaves for addresses outside `ALLOWED_RECIPIENTS` within 60 minutes | A watched wallet | Yes, without a reload | Yes, once per drain |
+| Unlock soon | A locked balance opens within `LOCKUP_WARN_HOURS` (default 24) | A watched wallet | Yes | Yes, one message per hour, the last one within the final hour |
+| Unlock within 7 days | A locked balance opens within 7 days | A watched wallet | Countdown and receipt only | No |
+| Node down | TCP `:31400` stops answering | `NODE_HOST` set and `NODE_PROBE_ENABLED=true` | In Sweeper Risk Lab | Yes, once per outage |
+
+- `WEBHOOK_URL` blank (the default): **no alert leaves the app.** Warnings show only on the LockGuard Desk screen, and the screen says so.
+- `WEBHOOK_URL` accepts a Discord, Slack or generic JSON webhook. LockGuard Desk does not send to Telegram.
+- `POLL_INTERVAL_SEC` (default 30, minimum 10) sets how often wallets are checked, so it is also about the longest wait before an alert.
+- If a check fails or is late, the screen says `LAST CHECK FAILED` or `DATA IS OLD` instead of looking normal.
+
+`npm run verify:alerts` proves this on your own computer with real server processes, headless Chrome, a fake Horizon and a local webhook receiver. Each drain moves 950 of 1,000 Pi right after a check, which is the slowest moment:
+
+| Case | Alert on screen, polling every 30s (default) | Polling every 10s | Webhook | Also checked |
+| --- | --- | --- | --- | --- |
+| Both settings blank | 29.7s | 9.7s | none sent |  |
+| WATCH_PUBLIC_KEYS only | 29.7s | 9.7s | none sent |  |
+| Both settings filled in | 29.8s | 9.7s | arrived, 1 message |  |
+| Preview mode | no alert | no alert | none sent | 0 background checks, 0 files written, notice shown |
+| Blank, wallet entered, server restarted | 29.7s | 9.7s | none sent | screen said NOT CONNECTED while the server was down |
+| 10 x 95 Pi in the same second | 29.8s | 9.7s | none sent |  |
+| Drain while the sample alert is open | 29.8s | 9.7s | none sent |  |
+| Horizon stops answering | no alert | no alert | none sent | screen said LAST CHECK FAILED, not normal |
 
 ## Quick Start (Under 1 Minute)
 
@@ -34,9 +63,9 @@ npm start
 ```
 
 First 60-second walkthrough once open:
-1. Click **Sample Mainnet Watch** to query live Pi Mainnet Horizon (`https://api.mainnet.minepi.com`) for a verified active public key (`GBKIF7SEHC5H2GQ4I3HMAN3L4X3WJA6ONPTSM3LXFQWDWWQTCFKNCGNG`) and seal `LIVE MAINNET` SHA-256 receipts.
+1. Paste your own `G...` address and click **Watch My Wallet**. It is now watched in the background, also after a restart. Or click **Show Sample Wallet** for a one-time look at live Pi Mainnet Horizon (`https://api.mainnet.minepi.com`) for a verified active public key (`GBKIF7SEHC5H2GQ4I3HMAN3L4X3WJA6ONPTSM3LXFQWDWWQTCFKNCGNG`) and seal `LIVE MAINNET` SHA-256 receipts.
 2. Paste any 24-word seed phrase or `S...` secret key into either the Public Key box or the Node Host box to verify the browser wipes it immediately (`BLOCKED LOCALLY: 0 bytes sent`, 0 HTTP requests).
-3. Click **Run Fault Replay** to execute the isolated 6-scenario `SIMULATED REPLAY` harness (lockup warning, `>=85%` sweeper outflow, Node `:31400` DOWN -> RECOVERED downtime receipt, Horizon 429 `DEGRADED(Horizon)` guard), then click **Test 1-Byte Tamper** to catch `CHAIN TAMPERED @ seq #N`.
+3. In **Sweeper Risk Lab**, click **Run Fault Replay** to execute the isolated 6-scenario `SIMULATED REPLAY` harness (lockup warning, `>=85%` sweeper outflow, Node `:31400` DOWN -> RECOVERED downtime receipt, Horizon 429 `DEGRADED(Horizon)` guard), then click **Test 1-Byte Tamper** to catch `CHAIN TAMPERED @ seq #N`.
 
 ### Option B: Local Docker Compose & Multi-Arch Build (`linux/amd64` + `linux/arm64`)
 ```bash
@@ -49,7 +78,7 @@ make docker-buildx-local
 
 # Push-ready multi-arch manifest release under crypto-mma (requires docker-container builder)
 docker buildx create --name lockguard-multiarch --use
-docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/crypto-mma/lockguard-desk:v1.3.0 --push .
+docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/crypto-mma/lockguard-desk:v1.4.0 --push .
 ```
 
 ### Option C: Pi Desktop SoloHost Package (`solohost/`)
@@ -78,20 +107,23 @@ flowchart LR
   Server["Node 22 HTTP Server :8080 (Dual-Mode CSP + Per-Visitor Preview Sessions)"]
   Horizon["Pi Mainnet Horizon API (api.mainnet.minepi.com)"]
   Probe["TCP :31400 Probe (128-bit IPv6/IPv4 SSRF Guard in Preview / NAT toggle in SoloHost)"]
-  Rules["Rule Engine (Lockup D-7/D-1/H-1, 60m Sliding-Window Sweeper >=85%, Node Downtime)"]
+  Rules["Rule Engine (Lockup warnings, 60m Sliding-Window Sweeper >=85%, Node Downtime)"]
   LiveDB["LIVE_MAINNET SQLite Ledger (/data/lockguard.db, SHA-256 chain)"]
   ReplayDB["SIMULATED_REPLAY Isolated In-Memory SQLite Ledger"]
   Webhook["Optional Webhook (Discord/Slack/JSON)"]
+  Watch["Watched wallets (settings + entered on screen, public addresses only)"]
 
   UI --> Guard
   Guard -->|Valid G... Public Key Only| Server
-  Server --> Horizon
+  Server --> Watch
+  Watch -->|every POLL_INTERVAL_SEC| Horizon
   Server --> Probe
   Horizon --> Rules
   Probe --> Rules
   Rules -->|LIVE MAINNET| LiveDB
   Rules -->|SIMULATED REPLAY| ReplayDB
   LiveDB -->|WARN / ALERT| Webhook
+  LiveDB -->|long poll, no reload| UI
 ```
 
 ---
@@ -105,21 +137,22 @@ flowchart LR
 - **Zero-Secret Key & Seed Guard ([`src/core/guard.js`](src/core/guard.js#L1-L228), [`public/guard-client.js`](public/guard-client.js#L1-L163)):**
   - Validates 56-character Stellar/Pi StrKey `G...` public keys via RFC 4648 Base32 decoding and CRC16-XMODEM checksum verification.
   - Rejects `S...` Ed25519 secret seeds, 12/24-word mnemonic passphrases, and 64-hex raw private keys client-side on both Public Key and Node Host inputs before any `fetch()` call (`0 bytes sent`), and again server-side as defense in depth.
-- **Sweeper Outflow, Lockup Warning & Node `:31400` Rules ([`src/core/rules.js`](src/core/rules.js#L1-L350), [`src/core/probe.js`](src/core/probe.js#L1-L468)):**
-  - Tracks D-7 / D-1 / H-1 and configurable `LOCKUP_WARN_HOURS` unlock windows.
+- **Sweeper Outflow, Lockup Warning & Node `:31400` Rules ([`src/core/rules.js`](src/core/rules.js#L1-L348), [`src/core/probe.js`](src/core/probe.js#L1-L468)):**
+  - Records a receipt 7 days before an unlock, then warns every hour inside `LOCKUP_WARN_HOURS` and once more in the last hour.
+  - Counts payments that share the same second together, so a drain split into many payments is still one drain.
   - Scans a chronological 60-minute sliding window across all outgoing payments to flag peak rapid outflows `>= SWEEPER_THRESHOLD_PCT` (default `85%`) sent outside `ALLOWED_RECIPIENTS`, even when followed hours later by routine payments.
   - Probes Pi Node TCP `:31400` with full IPv4 + canonical 128-bit IPv6 SSRF defense (blocking loopback, RFC1918, link-local, CGNAT, ULA, NAT64, IPv4-mapped/compatible/translated private, Teredo, 6to4 private, multicast, and private A/AAAA DNS records with direct validated-IP connect) in preview mode, and optional probe disable (`NODE_PROBE_ENABLED=false`) for non-hairpin NAT routers in SoloHost local mode.
-- **Per-Visitor Preview Isolation, Hardened Rate Limit & Dual-Mode CSP ([`src/server.js`](src/server.js#L36-L60), [`src/server.js`](src/server.js#L124-L141), [`src/server.js`](src/server.js#L169-L240)):**
+- **Per-Visitor Preview Isolation, Hardened Rate Limit & Dual-Mode CSP ([`src/server.js`](src/server.js#L44-L68), [`src/server.js`](src/server.js#L132-L149), [`src/server.js`](src/server.js#L177-L248)):**
   - In `PREVIEW_MODE=read-only-stateless`, each visitor receives an isolated in-memory `LockGuardEngine` keyed by an opaque `HttpOnly; SameSite=Lax` cookie (`lg_preview_sid`) inside a bounded LRU + 30-minute TTL store (`0 bytes` to disk, zero cross-visitor state leakage), strict `frame-ancestors 'self'` CSP, and `TRUST_PROXY=false` default (ignores spoofed `X-Forwarded-For`).
   - In `PREVIEW_MODE=solohost`, uses the single persistent SQLite volume (`/data/lockguard.db`) and omits restrictive `frame-ancestors` / `X-Frame-Options` headers so Pi Desktop Electron embeds cleanly.
 - **Tamper-Evident SHA-256 Receipt Ledger ([`src/core/ledger.js`](src/core/ledger.js#L1-L412), [`src/cli/verify-chain.js`](src/cli/verify-chain.js#L1-L31)):**
   - Chains every receipt with `curr_hash = SHA-256(prev_hash || canonical_payload_json)` on Node 22 built-in `node:sqlite`, enforcing `MAX_RECEIPTS` rotation while keeping chain continuity intact.
   - Exposes `npm run verify-chain`, `GET /api/ledger/verify`, `GET /api/ledger/export?format=csv|json`, and isolated `POST /api/replay/tamper`.
-- **Webhook Alert Payload Preview API ([`src/core/webhook.js`](src/core/webhook.js#L1-L239), [`src/server.js`](src/server.js#L416-L426)):**
-  - Exposes `GET /api/webhook/preview` and `POST /api/webhook/preview` (`?source=live|replay&seq=N` or JSON body `{ "source": "live" | "replay", "seq": 1 }`) to inspect ready-to-send Discord embed and Telegram HTML alert payloads for any session receipt without ever exposing `WEBHOOK_URL` or secret material.
+- **Webhook Alert Payload Preview API ([`src/core/webhook.js`](src/core/webhook.js#L1-L239), [`src/server.js`](src/server.js#L442-L453)):**
+  - Exposes `GET /api/webhook/preview` and `POST /api/webhook/preview` (`?source=live|replay&seq=N` or JSON body `{ "source": "live" | "replay", "seq": 1 }`) to inspect the Discord embed that is sent and a Telegram HTML text for manual use (LockGuard Desk never sends to Telegram) for any session receipt without ever exposing `WEBHOOK_URL` or secret material.
   - Every preview payload includes the explicit mode badge (`LIVE MAINNET` or `SIMULATED REPLAY`), receipt `seq`, `eventType`, `severity`, `summary`, `createdAt`, full SHA-256 `currHash` and `prevHash`, direct Pi BlockExplorer link (when present), and the zero-secret notice (`Zero-Secret: 0 bytes of seed/passphrase/secret material`).
 - **Official SoloHost Package Contract & 5-Minute Preview Keepalive ([`solohost/docker-compose.yml`](solohost/docker-compose.yml#L1-L31), [`solohost/config_options.yml`](solohost/config_options.yml#L1-L99), [`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)):**
-  - Single primary UI service labeled `pi.ui.primary: "true"`, single loopback port `"127.0.0.1:${PORT:-18420}:8080"`, pinned image `ghcr.io/crypto-mma/lockguard-desk:v1.3.0`, Docker named volume `lockguard_data:/data`, explicit `healthcheck`, `preserve_if_blank: true` on `WEBHOOK_URL`, and zero forbidden validator keys.
+  - Single primary UI service labeled `pi.ui.primary: "true"`, single loopback port `"127.0.0.1:${PORT:-18420}:8080"`, pinned image `ghcr.io/crypto-mma/lockguard-desk:v1.4.0`, Docker named volume `lockguard_data:/data`, explicit `healthcheck`, `preserve_if_blank: true` on `WEBHOOK_URL`, and zero forbidden validator keys.
   - Includes a zero-secret GitHub Actions keepalive workflow ([`.github/workflows/keepalive-preview.yml`](.github/workflows/keepalive-preview.yml)) polling `/healthz` every 5 minutes (`*/5 * * * *`) to prevent Render free-tier cold starts.
 
 ---
@@ -130,9 +163,9 @@ flowchart LR
 | --- | --- |
 | Alignment with the Mainnet Listing Guidelines *(SoloHost apps must meet the same standards of quality, functionality, and utility as Pi apps, but are subject to different listing requirements on SoloHost.)* | Official `validate_api.py solohost` returns `Result: OK` and `--preview-env` passes with 0 errors ([`solohost/docker-compose.yml`](solohost/docker-compose.yml), [`solohost/config_options.yml`](solohost/config_options.yml)). No `pi` prefix, independent consumer fintech vault visual identity, 1024x1024 logo ([`assets/logo-1024.png`](assets/logo-1024.png)), 3 desktop screenshots, [`LICENSE`](LICENSE), [`PRIVACY.md`](PRIVACY.md) + `/privacy`, [`TERMS.md`](TERMS.md) + `/terms`. |
 | Pi utility and alignment with overall community and ecosystem needs | Directly addresses Pi Node `:31400` uptime monitoring and Mainnet lockup-expiry / sweeper-outflow vigilance without ever touching user passphrases (`G...` Base32 + CRC16-XMODEM validation, recursive `claimable_balances` parser, chronological 60-minute sliding-window `ALLOWED_RECIPIENTS` 85% outflow guard). |
-| Technical completeness and innovation | Single zero-dependency Node 22 engine running both SoloHost local daemon and per-visitor isolated stateless preview; instant verified-snapshot first paint with live Horizon refresh; client + server 0-byte secret guard on all inputs; full 128-bit IPv6/IPv4 SSRF defense and non-spoofable per-IP rate limiting; strict `LIVE MAINNET` vs `SIMULATED REPLAY` ledger isolation; Discord/Telegram `/api/webhook/preview` API; multi-arch `linux/amd64` + `linux/arm64` Docker build; reproducible `make bench` and `make census` harnesses ([`bench/bench.mjs`](bench/bench.mjs), [`scripts/census-mainnet.mjs`](scripts/census-mainnet.mjs)) and 33 passing automated tests ([`test/`](test/)). |
-| UI/UX, accessibility, and ease of navigation | Zero-CDN consumer fintech vault UI ([`public/styles.css`](public/styles.css), [`public/index.html`](public/index.html)) with zero empty initial states: **Rescue Desk** opens immediately on a live watched Pi Mainnet wallet with a dominant Lockup Countdown & Rescue Timeline hero, circular Sweeper Defense Readiness gauge, verified Watchtower Response Telemetry bars (`bench/soak-24h.json` + live RTT), and Tracked Mainnet Lockup Claims table; **D-7 Checklist** pairs interactive readiness toggles with full wallet lookup and all 14 claimable balances; **Sweeper Risk Lab** provides 60-minute SVG outflow charting, Discord/Telegram/JSON Alert Preview with zero-network WebCrypto `Verify in browser`, 1-click CSV/JSON receipt export, 0-byte seed block proof, and SSRF-guarded Node `:31400` probe; 0px-overflow 390px mobile navigation with all 3 tabs visible. |
-| Long-term utility on the Pi Mainnet blockchain | Continuous 24/7 watchtower for multiple `WATCH_PUBLIC_KEYS` with rate-limit-safe polling (`POLL_INTERVAL_SEC >= 10`), bounded SQLite receipt rotation (`MAX_RECEIPTS`), and SoloHost Docker named volume persistence suited for ongoing local Pi Desktop operation. |
+| Technical completeness and innovation | Single zero-dependency Node 22 engine running both SoloHost local daemon and per-visitor isolated stateless preview; instant verified-snapshot first paint with live Horizon refresh; client + server 0-byte secret guard on all inputs; full 128-bit IPv6/IPv4 SSRF defense and non-spoofable per-IP rate limiting; strict `LIVE MAINNET` vs `SIMULATED REPLAY` ledger isolation; Discord `/api/webhook/preview` API; one-command end-to-end alert proof (`npm run verify:alerts`); multi-arch `linux/amd64` + `linux/arm64` Docker build; reproducible `make bench` and `make census` harnesses ([`bench/bench.mjs`](bench/bench.mjs), [`scripts/census-mainnet.mjs`](scripts/census-mainnet.mjs)) and 44 passing automated tests ([`test/`](test/)). |
+| UI/UX, accessibility, and ease of navigation | Zero-CDN consumer fintech vault UI ([`public/styles.css`](public/styles.css), [`public/index.html`](public/index.html)) with zero empty initial states: **Rescue Desk** opens with the wallet address input, an honest status line (what is watched, whether outside alerts are on, when the last check worked), a dominant unlock countdown on a live sample wallet, circular Sweeper Defense Readiness gauge, and Tracked Claimable Balances table; **D-7 Checklist** pairs the same five live checks with full wallet lookup and all 14 claimable balances; **Sweeper Risk Lab** provides 60-minute SVG outflow charting, Discord/JSON Alert Preview with zero-network WebCrypto `Verify in browser`, 1-click CSV/JSON receipt export, 0-byte seed block proof, and SSRF-guarded Node `:31400` probe; 0px-overflow 390px mobile navigation with all 3 tabs visible. |
+| Long-term utility on the Pi Mainnet blockchain | Continuous 24/7 watchtower for wallets entered on the screen or set in `WATCH_PUBLIC_KEYS` with rate-limit-safe polling (`POLL_INTERVAL_SEC >= 10`), bounded SQLite receipt rotation (`MAX_RECEIPTS`), and SoloHost Docker named volume persistence suited for ongoing local Pi Desktop operation. |
 | Uniqueness and distinctive use cases | Combines Pi Mainnet `claimable_balances` lockup tracking, sliding-window rapid sweeper outflow heuristics, Pi Node `:31400` downtime-duration receipts, browser-level 0-byte seed blocking, and a verifiable SHA-256 SQLite audit chain in one lightweight 164 MB self-hosted container. |
 
 ---
@@ -153,6 +186,7 @@ Full reproducible JSON output is recorded in [`bench/results.json`](bench/result
 Run tests, CLI verification, hygiene checks, census, and benchmarks locally:
 ```bash
 npm test
+npm run verify:alerts
 npm run verify-chain
 make lint-hygiene
 make census
@@ -209,6 +243,10 @@ LockGuard Desk was built from scratch during **Pi Next Hackathon 2026** and is r
 
 **Honest scope & limitations:**
 - **Read-only watchtower:** LockGuard Desk never requests private keys, never signs transactions, and cannot reverse or freeze an already broadcast sweeper transaction. Its purpose is early lockup visibility, rapid outflow alerting, Node `:31400` downtime tracking, and verifiable local audit receipts.
+- **The drain alert comes after the fact and can be a false alarm:** It fires once the payment is on the ledger. In our own census ([`bench/mainnet-census.json`](bench/mainnet-census.json)), **20 of the 24 accounts that sent Pi in the last 7 days went over the 85% alert threshold**, with no sign that they were attacked. Moving most of your balance yourself also sets it off. Add your own addresses to `ALLOWED_RECIPIENTS` to avoid this.
+- **Old transfers count too:** Each check reads the last 50 payments, so a wallet with an older fast outflow shows an alert (with its date) when you first add it. More than 50 payments between two checks can hide a drain.
+- **It must be running:** Alerts work only while LockGuard Desk is running on your computer and can reach Pi Mainnet. A webhook message is tried twice and then dropped; the screen shows that it failed.
+- **Up to 10 wallets from the screen:** Use `WATCH_PUBLIC_KEYS` for more. With many wallets the checks slow down to at least 4 seconds per wallet to respect the Horizon rate limit.
 - **Non-hairpin NAT routers:** In SoloHost local mode, probing your own public IP from inside a home router that lacks hairpin NAT loopback can produce false `UNREACHABLE` reports. Configure your LAN IP in `NODE_HOST` or set `NODE_PROBE_ENABLED=false` in `config_options.yml`.
 - **7-day real payment replay scope:** The live 7-day Mainnet payment sample in `bench/results.json` measures real public Horizon accounts at a specific UTC snapshot without ground-truth compromise labels; sweeper drain detection is verified deterministically in the `SIMULATED REPLAY` suite and unit tests.
-- **Preview mode persistence:** When deployed with `PREVIEW_MODE=read-only-stateless`, each visitor's state lives only in an isolated in-memory session (`0 bytes` written to disk) and private/loopback/non-global IPv4/IPv6 Node targets are blocked by SSRF policy. Persistent 24/7 operation runs locally via Pi Desktop SoloHost.
+- **The preview sends no alerts:** When deployed with `PREVIEW_MODE=read-only-stateless`, a wallet you enter is read once and is not watched in the background, each visitor's state lives only in an isolated in-memory session (`0 bytes` written to disk) and private/loopback/non-global IPv4/IPv6 Node targets are blocked by SSRF policy. Persistent 24/7 operation runs locally via Pi Desktop SoloHost.

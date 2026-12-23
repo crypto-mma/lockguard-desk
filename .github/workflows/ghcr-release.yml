@@ -46,11 +46,11 @@ jobs:
           set -euo pipefail
           # A v* tag push publishes only that immutable tag without overwriting
           # earlier releases. workflow_dispatch on a branch falls back to the
-          # pinned SoloHost release tag (v1.3.0) so no misleading :main tag is produced.
+          # pinned SoloHost release tag (v1.4.0) so no misleading :main tag is produced.
           if [[ "${REF_TYPE}" == "tag" && "${REF_NAME}" == v* ]]; then
             tags="${IMAGE}:${REF_NAME}"
           else
-            tags="${IMAGE}:v1.3.0"
+            tags="${IMAGE}:v1.4.0"
           fi
           echo "list=${tags}" >> "$GITHUB_OUTPUT"
           echo "Publishing: ${tags}"
@@ -63,6 +63,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.tags.outputs.list }}
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
           labels: |
             org.opencontainers.image.title=LockGuard Desk
             org.opencontainers.image.description=Read-only Pi Mainnet watchtower with tamper-evident SHA-256 audit ledger for SoloHost
