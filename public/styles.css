@@ -417,6 +417,18 @@ body {
   color: var(--emerald);
 }
 
+/* First-Screen Product Headline */
+.product-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
 /* Hero Asymmetric Split (7 cols / 5 cols) */
 .hero-grid {
   display: grid;
@@ -2390,6 +2402,11 @@ body {
 
   .tab-panel {
     gap: 16px;
+  }
+
+  .product-headline {
+    font-size: 20px;
+    line-height: 26px;
   }
 
   .obsidian-stage {
